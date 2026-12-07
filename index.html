@@ -285,15 +285,69 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith('
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
 
 /* ---------- 소리 ---------- */
-let ac=null;function initAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
-function beep(f,d,type='sine',v=.12){if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(v,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+/* 파일 없이 WebAudio로 만들어요. 효과음 버스와 음악 버스를 따로 두고, 메뉴에서 각각 켜고 꺼요(mm_snd). */
+let ac=null,sfxBus=null,musBus=null,noiseBuf=null,hum=null;
+let snd=store.get('mm_snd',{music:true,sfx:true});
+const MUSVOL=.55;
+function initAudio(){
+ if(ac){if(ac.state==='suspended')ac.resume();return}
+ try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);
+ sfxBus=ac.createGain();sfxBus.gain.value=snd.sfx?1:0;sfxBus.connect(comp);
+ musBus=ac.createGain();musBus.gain.value=snd.music?MUSVOL:0;musBus.connect(comp);
+ noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ // 자석 웅웅 소리: 끌리는 힘이 셀수록 커지고 높아져요
+ const o=ac.createOscillator(),o2=ac.createOscillator(),lp=ac.createBiquadFilter(),gn=ac.createGain();
+ o.type='sawtooth';o2.type='sine';o.frequency.value=80;o2.frequency.value=160;lp.type='lowpass';lp.frequency.value=420;gn.gain.value=0;
+ o.connect(lp);o2.connect(lp);lp.connect(gn).connect(sfxBus);o.start();o2.start();hum={o,o2,gn};
+ mus.next=ac.currentTime+.1}
+function setSound(k,v){snd[k]=v;store.set('mm_snd',snd);if(!ac)return;
+ (k==='music'?musBus:sfxBus).gain.setTargetAtTime(v?(k==='music'?MUSVOL:1):0,ac.currentTime,.05)}
+// 소리 하나: f 시작 음높이, d 길이(초), to 끝 음높이, at 몇 초 뒤, bus 보낼 곳
+function tone(f,d,{type='sine',v=.12,to=0,at=0,bus=sfxBus,attack=.005}={}){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+ gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+attack);gn.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(gn).connect(bus);o.start(t);o.stop(t+d+.02)}
+function noise(d,{v=.1,at=0,hp=1000,lp=0,bus=sfxBus}={}){if(!ac)return;const t=ac.currentTime+at,s=ac.createBufferSource(),f=ac.createBiquadFilter(),gn=ac.createGain();
+ s.buffer=noiseBuf;f.type=lp?'lowpass':'highpass';f.frequency.value=lp||hp;gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);
+ s.connect(f).connect(gn).connect(bus);s.start(t,Math.random()*.5);s.stop(t+d+.02)}
+const sfx={
+ click(){tone(700,.05,{v:.05,type:'triangle'})},
+ go(){tone(523,.1,{type:'triangle',v:.1});tone(784,.16,{type:'triangle',v:.1,at:.08})},
+ clank(){noise(.07,{v:.35,hp:2500});tone(1900,.12,{type:'square',v:.05});tone(260,.28,{type:'square',v:.09,to:110});tone(130,.3,{v:.12,to:70,at:.04})},  // 철컥!
+ pop(){tone(320,.12,{v:.1,to:700})},                                   // 다시 나타날 때
+ flag(){[660,880,1320].forEach((f,i)=>tone(f,.16,{type:'triangle',v:.1,at:i*.09}))},
+ tick(){tone(1500+Math.random()*300,.025,{type:'square',v:.025})},     // 도형이 돌 때 딸깍
+ win(){[523,659,784,1047].forEach((f,i)=>tone(f,.2,{type:'triangle',v:.12,at:i*.11}));[523,659,784].forEach(f=>tone(f*2,.6,{type:'triangle',v:.05,at:.5}))},
+ magnet(){[1047,1319,1568,2093,2637].forEach((f,i)=>tone(f,.25,{type:'sine',v:.07,at:.55+i*.07}));noise(.6,{v:.04,hp:6000,at:.55})},  // 반짝반짝 새 마그넷
+ unlock(){[392,523,659,784].forEach((f,i)=>tone(f,.22,{type:'square',v:.04,at:.9+i*.1}))},
+ place(){tone(520,.06,{type:'triangle',v:.1});noise(.03,{v:.08,hp:3000})},
+ remove(){tone(420,.12,{type:'triangle',v:.08,to:200})}};
+function setHum(level){if(!hum)return;const t=ac.currentTime,l=Math.min(1,level);
+ hum.gn.gain.setTargetAtTime(l*l*.09,t,.05);hum.o.frequency.setTargetAtTime(70+l*90,t,.05);hum.o2.frequency.setTargetAtTime(140+l*180,t,.05)}
+/* 배경 음악: 도-라-파-솔 화음 8마디를 반복하는 밝은 오르골풍 (8분음표 단위로 미리 예약) */
+const mus={next:0,step:0,bpm:100};
+const MEL=[72,0,76,0,79,0,76,0, 72,0,69,0,72,74,76,0, 77,0,76,0,74,0,72,0, 74,0,71,0,74,76,79,0,
+           79,0,76,0,72,0,76,79, 81,0,79,0,76,0,72,0, 74,0,77,0,76,0,74,0, 72,0,0,0,67,0,0,0];
+const ROOT=[48,45,41,43,48,45,41,43];
+const hz=m=>440*2**((m-69)/12);
+function musicTick(){if(!ac||!snd.music)return;const e=60/mus.bpm/2;
+ if(mus.next<ac.currentTime)mus.next=ac.currentTime+.05;
+ while(mus.next<ac.currentTime+.25){const i=mus.step%64,at=mus.next-ac.currentTime,bar=i>>3,b=i%8;
+  if(MEL[i]){tone(hz(MEL[i]),e*1.8,{type:'triangle',v:.07,at,bus:musBus,attack:.01});tone(hz(MEL[i]+12),e*1.2,{type:'sine',v:.015,at,bus:musBus})}
+  if(b===0||b===4)tone(hz(ROOT[bar]+(b===4?7:0)),e*3.5,{type:'sine',v:.11,at,bus:musBus,attack:.02});
+  if(b===2||b===6)(bar%4===1?[0,3,7]:[0,4,7]).forEach(k=>tone(hz(ROOT[bar]+24+k),e*1.5,{type:'sine',v:.018,at,bus:musBus}));
+  if(b%2)noise(.04,{v:.025,hp:7000,at,bus:musBus});
+  mus.next+=e;mus.step++}}
+document.addEventListener('pointerdown',initAudio,true);
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))sfx.click()});
 
 /* ---------- 업데이트 ---------- */
-function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];beep(180,.25,'square',.1);setTimeout(()=>beep(120,.3,'square',.08),90);try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
+function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];sfx.clank();try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
 function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const[d,q]=nearest(S.p.x,S.p.y,s);if(d<PR+3.5){catchBy(s,q);return true}}return false}
 function update(dt){
  S.t+=dt;camY+=(camTarget()-camY)*(1-Math.exp(-6*dt));if(S.won)return;S.time+=dt;
- if(S.caught){S.caught.t-=dt;if(S.caught.t<=0){S.p.x=S.cp.x;S.p.y=S.cp.y;S.caught=null;S.inv=1.3;S.shapes.forEach(s=>s.w=0)}return}
+ if(S.caught){S.caught.t-=dt;if(S.caught.t<=0){S.p.x=S.cp.x;S.p.y=S.cp.y;S.caught=null;S.inv=1.3;S.shapes.forEach(s=>s.w=0);sfx.pop()}return}
  if(S.inv>0)S.inv-=dt;
  const kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),ky=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
  let vx=joy.vx+kx,vy=joy.vy+ky;const vl=Math.hypot(vx,vy);if(vl>1){vx/=vl;vy/=vl}
@@ -305,12 +359,13 @@ function update(dt){
  S.pull=[fx,fy];
  // 도형 회전 (다른 도형·판 가장자리에 부딪히면 튕김)
  for(const s of S.shapes){if(s.lock)continue;s.w*=Math.exp(-2.5*dt);s.w=Math.max(-4,Math.min(4,s.w));if(Math.abs(s.w)<1e-3)continue;
-  const old=s.ang;s.ang+=s.w*dt;if(outOfBoard(s)||S.shapes.some(o=>o!==s&&overlap(s,o))){s.ang=old;s.w*=-.3}}
+  const old=s.ang;s.ang+=s.w*dt;if(outOfBoard(s)||S.shapes.some(o=>o!==s&&overlap(s,o))){s.ang=old;s.w*=-.3}
+  else if(Math.floor(old/(PI/6))!==Math.floor(s.ang/(PI/6))&&Math.abs(s.w)>.4)sfx.tick()}
  if(checkCatch())return;
  // 쇠구슬 이동 (빠르게 움직여도 도형을 뚫지 않게 잘게 나눠서)
  const tx=mx+fx*dt,ty=my+fy*dt,n=Math.max(1,Math.ceil(Math.hypot(tx,ty)/3));
  for(let i=0;i<n;i++){const py=S.p.y;S.p.x+=tx/n;S.p.y+=ty/n;clamp(py);if(checkCatch())return;if(S.p.y<-PR){win();return}}
- for(const f of S.flags)if(!f.on&&Math.hypot(f.x-S.p.x,f.y-S.p.y)<22){f.on=true;S.cp={x:f.x,y:f.y};beep(660,.12);setTimeout(()=>beep(880,.15),110)}
+ for(const f of S.flags)if(!f.on&&Math.hypot(f.x-S.p.x,f.y-S.p.y)<22){f.on=true;S.cp={x:f.x,y:f.y};sfx.flag()}
 }
 function clamp(prevY){const p=S.p;p.x=Math.max(PR,Math.min(W-PR,p.x));p.y=Math.min(S.h-PR,p.y);
  if(p.y<PR){const inDoor=p.x>DOOR[0]+PR-2&&p.x<DOOR[1]-PR+2;if(prevY<PR)p.x=Math.max(DOOR[0]+PR,Math.min(DOOR[1]-PR,p.x));else if(!inDoor)p.y=PR}}
@@ -415,15 +470,15 @@ function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위�
  <button id="go">시작하기</button><p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
  on('go',()=>{initAudio();menu()})}
 function startLevel(i){mode='play';edUI(false);load(i);
- show(`<h1>${esc(title())}</h1><p>${lvl<0?'내가 만든 판이에요. 출구까지 가 보세요!':cur.tip}</p><button id="go">출발!</button>`);on('go',hide)}
+ show(`<h1>${esc(title())}</h1><p>${lvl<0?'내가 만든 판이에요. 출구까지 가 보세요!':cur.tip}</p><button id="go">출발!</button>`);on('go',()=>{sfx.go();hide()})}
 function win(){S.won=true;resumable=false;const st=starsOf(S.count);
- [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*110));
+ sfx.win();
  if(lvl<0){show(`<h1>내 판 탈출!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
   <button class="sec" id="re">다시</button><button id="ed">고치기</button><button class="sec" id="mn">판 고르기</button>`);
   on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
  const first=!(best[lvl]>0),before=clears();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best2',best);
  const after=clears(),tier=TIERS.find(t=>t.need>0&&t.need>before&&t.need<=after),m=MAGNETS[lvl];
- const lastLv=lvl===LEVELS.length-1;
+ const lastLv=lvl===LEVELS.length-1;if(first&&m)sfx.magnet();if(tier)sfx.unlock();
  show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
  ${first&&m?`<div class="mag"><div class="big">${m.e}</div><b>새 마그넷! ${m.c} · ${m.name}</b><p>${m.d}</p><button class="ok" id="use">이 마그넷으로 굴리기</button></div>`:''}
  ${tier?`<p class="unlock">🛠 나만의 판에서 <b>${tier.what}</b>을(를) 쓸 수 있어요!</p>`:''}
@@ -435,7 +490,9 @@ function menu(){mode='play';edUI(false);
  show(`<h1>판 고르기</h1>${ws.map(w=>`<h2>${WNAME[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':
    `<button data-i="${i}">${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):'아직'}</small></button>`).join('')}</div>`).join('')}
  <button class="ok" id="mg">🧲 마그넷 모음 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><br>
- ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':''}<button class="sec" id="help">규칙 보기</button>`);
+ ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':''}<button class="sec" id="help">규칙 보기</button>
+ <div><button class="del" id="tm">${snd.music?'🎵 음악 켜짐':'🎵 음악 꺼짐'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켜짐':'🔈 효과음 꺼짐'}</button></div>`);
+ on('tm',()=>{initAudio();setSound('music',!snd.music);menu()});on('ts',()=>{initAudio();setSound('sfx',!snd.sfx);menu()});
  card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
  on('help',intro);on('mg',collection);on('my',myBoards);on('back',hide)}
 let resumable=false;   // 판을 하는 중에 메뉴를 열었을 때만 "계속하기"
@@ -509,7 +566,7 @@ function edUp(e,x,y){if(!ed||e.pointerId!==ed.id)return;const d=ed;ed=null;
  const wx=Math.round(x),wy=Math.round(y+camY);if(wy<20||wy>E.h-10||wx<0||wx>W){sel=null;edRender();return}
  if(tool==='start'){E.start=[wx,wy];sel={kind:'start'}}
  else if(tool==='flag'){E.flags.push([wx,wy]);sel={kind:'flag',i:E.flags.length-1}}
- else if(typeof tool==='number'){E.shapes.push({n:tool,x:wx,y:wy,r:38,a:DEFA[tool],lock:1});sel={kind:'shape',i:E.shapes.length-1};beep(520,.06)}
+ else if(typeof tool==='number'){E.shapes.push({n:tool,x:wx,y:wy,r:38,a:DEFA[tool],lock:1});sel={kind:'shape',i:E.shapes.length-1};sfx.place()}
  else{sel=null;edRender();return}
  edChanged()}
 function polySvg(n){const c=COL[n],a0=DEFA[n]*PI/180,pts=[...Array(n)].map((_,i)=>{const a=a0+i*TAU/n;return`${(13+10*Math.cos(a)).toFixed(1)},${(13+10*Math.sin(a)).toFixed(1)}`}).join(' ');
@@ -534,7 +591,7 @@ function edRender(){
  on('tRot',()=>{S_().a=(S_().a+15)%360;edChanged()});
  on('tLock',()=>{S_().lock=S_().lock?0:1;edChanged()});
  on('tSize',()=>{const r=S_().r;S_().r=r<34?38:r>42?28:48;edChanged()});
- on('tDel',()=>{if(sel.kind==='shape')E.shapes.splice(sel.i,1);else E.flags.splice(sel.i,1);sel=null;edChanged()});
+ on('tDel',()=>{sfx.remove();if(sel.kind==='shape')E.shapes.splice(sel.i,1);else E.flags.splice(sel.i,1);sel=null;edChanged()});
  on('tLen',()=>{const L=[1000,1600,2200,2800],nh=L[(L.indexOf(E.h)+1)%L.length],d=nh-E.h;E.h=nh;
   // 아래(출발 쪽)를 기준으로 늘이거나 줄여요
   const mv=p=>[p[0],Math.max(40,p[1]+d)];E.start=mv(E.start);E.flags=E.flags.map(mv);E.shapes.forEach(s=>{s.y=Math.max(40,s.y+d)});
@@ -546,11 +603,12 @@ on('edPlay',()=>{if(S.bad.size||S.badPts.size){show(`<h1>잠깐!</h1><p>빨간 �
  startLevel(E)});
 
 // 다른 앱으로 나갔다 오면 멈추고 "계속하기"
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${esc(title())}</p><button id="go">계속하기</button>`);on('go',hide)}});
+document.addEventListener('visibilitychange',()=>{if(ac){if(document.hidden)ac.suspend();else ac.resume()}if(document.hidden&&mode==='play'&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${esc(title())}</p><button id="go">계속하기</button>`);on('go',hide)}});
 
 /* ---------- 루프 ---------- */
 let last=performance.now();
-function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();
+ musicTick();setHum(mode==='play'&&!paused&&S&&!S.caught&&!S.won&&S.inv<=0?Math.hypot(...S.pull)/MAXF:0);requestAnimationFrame(loop)}
 load(0);intro();requestAnimationFrame(loop);
 window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,verts,PR,JOY,DOOR,W};
 }
