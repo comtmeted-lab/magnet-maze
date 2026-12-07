@@ -8,36 +8,69 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 아이와 아빠가 현관문 앞에서 하던 놀이, 장난감처럼 밝고 단단하게
-   IDEA: 위로 길게 이어진 현관 철문 자석판
+   IDEA: 위로 길게 이어진 현관 철문 자석판 + 여행 기념품 마그넷 모으기
    PICTURE: 세로 화면 전체가 철판. 누른 자리에 투명 조이스틱
-   COLOUR and TYPE: 남색 케이스, 은색 철판, 빨강·파랑·노랑·초록 자석 도형 / Jua
-   LAYOUT: 상단 HUD 한 줄, 판은 화면 전체, 오른쪽 얇은 진행 막대. 카드 오버레이 */
+   COLOUR and TYPE: 남색 케이스, 은색 철판, 빨강·파랑·노랑·초록·보라 자석 도형 / Jua
+   LAYOUT: 상단 HUD 한 줄, 판은 화면 전체, 오른쪽 얇은 진행 막대. 카드 오버레이. 편집기는 위·아래 도구 막대 */
 :root{color-scheme:dark;--bg:#1b2140;--ink:#fff8ec}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:Jua,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,15,32,.62);padding:16px}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,15,32,.62);padding:16px;z-index:3}
 #ov.hide{display:none}
-.card{background:#fff8ec;color:#26243a;border-radius:22px;padding:22px 20px 20px;width:min(100%,340px);max-height:100%;overflow:auto;text-align:center;box-shadow:0 7px 0 #c8b391}
+.card{background:#fff8ec;color:#26243a;border-radius:22px;padding:22px 18px 20px;width:min(100%,350px);max-height:100%;overflow:auto;text-align:center;box-shadow:0 7px 0 #c8b391}
 .card h1{font-size:28px;line-height:1.1;margin:0 0 8px;font-weight:400}
-.card h2{font-size:17px;font-weight:400;margin:14px 0 4px;color:#6b6250;text-align:left}
+.card h2{font-size:17px;font-weight:400;margin:14px 0 6px;color:#6b6250;text-align:left}
 .card p{font-size:16px;line-height:1.5;margin:6px 0}
 .card .how{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:left;font-size:15px;margin:12px 0}
 .card .how b{font-weight:400;color:#e0552f}
-.card button{font:inherit;font-size:19px;border:0;border-radius:14px;padding:12px 20px;min-height:48px;margin:8px 4px 0;background:#ff7a3d;color:#fff;box-shadow:0 4px 0 #b9521f;cursor:pointer}
+.card button{font:inherit;font-size:18px;border:0;border-radius:14px;padding:11px 16px;min-height:48px;margin:8px 3px 0;background:#ff7a3d;color:#fff;box-shadow:0 4px 0 #b9521f;cursor:pointer}
 .card button.sec{background:#4f7ee8;box-shadow:0 4px 0 #2f56ad}
+.card button.ok{background:#35c278;box-shadow:0 4px 0 #23864f}
+.card button.del{background:#c9c0ad;box-shadow:0 4px 0 #9c937f}
 .card button:focus-visible{outline:3px solid #26243a;outline-offset:2px}
 .stars{font-size:40px;letter-spacing:6px;color:#ffc531;margin:4px 0}
 .stars .off{color:#d8cdb8}
-.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.lv button{margin:0;padding:10px 4px;font-size:16px;line-height:1.2}
-.lv small{display:block;font-size:13px;color:#fff3c4}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lv button{margin:0;padding:8px 2px;font-size:16px;line-height:1.2;min-height:52px}
+.lv small{display:block;font-size:12px;color:#fff3c4}
+.lv button.lock{background:#c9c0ad;box-shadow:0 4px 0 #9c937f}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mg button{margin:0;padding:6px 2px;background:#efe6d3;color:#26243a;box-shadow:0 3px 0 #c8b391;font-size:12px;line-height:1.2}
+.mg button.on{outline:3px solid #ff7a3d}
+.mg button .e{display:block;font-size:28px;line-height:1.2;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.mg button.lock .e{filter:grayscale(1);opacity:.35}
+.steel{display:inline-block;width:1em;height:1em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b9c0cc 45%,#5d6578);vertical-align:-.1em}
+.mag{background:#fff;border-radius:16px;padding:10px 12px;margin:10px 0;border:2px dashed #ffc22e}
+.mag .big{font-size:60px;line-height:1.15;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.mag b{font-weight:400;font-size:18px;color:#e0552f}
+.mag p{font-size:15px;text-align:left}
+.unlock{background:#e7f7ee;border-radius:12px;padding:8px;color:#1f7a48}
+.tiers{text-align:left;font-size:14px;line-height:1.7;margin:6px 0}
+.tiers .no{color:#a39a87}
+.my{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;text-align:left;margin:4px 0}
+.my button{margin:0;padding:6px 10px;font-size:15px;min-height:44px}
 .note{font-size:13px;color:#8a8170}
+/* 편집기 도구 막대 */
+.ed{position:absolute;left:0;right:0;display:flex;gap:6px;background:rgba(27,33,64,.95);padding:8px;z-index:2;justify-content:center}
+.ed.hide{display:none}
+.ed.top{top:0;padding-top:max(8px,env(safe-area-inset-top));align-items:center}
+.ed.bot{bottom:0;flex-direction:column;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.ed .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;align-items:center}
+.ed button{font:inherit;font-size:15px;color:#fff8ec;background:#2c3460;border:2px solid #3d4880;border-radius:12px;min-height:44px;min-width:44px;padding:4px 9px;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.ed button.on{background:#ff7a3d;border-color:#ffb08a}
+.ed button:disabled{opacity:.4;cursor:default}
+.ed button small{font-size:11px}
+.ed .nm{flex:1;background:transparent;border-color:transparent;font-size:17px;overflow:hidden;white-space:nowrap}
+.ed .go{background:#35c278;border-color:#7fe0a8}
+.ed .tip{font-size:13px;color:rgba(255,248,236,.75)}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="자석 미로 게임 화면"></canvas>
+<div id="edTop" class="ed top hide"><button id="edExit">◀ 나가기</button><button id="edName" class="nm" aria-label="판 이름 바꾸기"></button><button id="edPlay" class="go">▶ 해보기</button></div>
+<div id="edBot" class="ed bot hide"><div id="pal" class="row"></div><div id="tools" class="row"></div></div>
 <div id="ov"><div class="card" id="card"></div></div>
 
 <script>
@@ -45,25 +78,82 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 const W=360,HUD=52,PR=9,RANGE=70,K=90000,MAXF=300,TK=0.0017;
 const JOY=170,JR=55,DOOR=[140,220];        // 조이스틱 최고 속도(px/초), 조이스틱 반지름, 출구 x 범위
 const PI=Math.PI,TAU=PI*2;
-const COL={3:'#ff5a5a',4:'#4a86ff',5:'#ffc22e',6:'#35c278'};
-const DEFA={3:-90,4:45,5:-90,6:0};          // 기본 각도: 세모 위로 뾰족, 네모 정사각형, 오각 위로 뾰족, 육각 옆으로 뾰족
+const COL={3:'#ff5a5a',4:'#4a86ff',5:'#ffc22e',6:'#35c278',8:'#a66bff'};
+const SNAME={3:'세모',4:'네모',5:'오각',6:'육각',8:'팔각'};
+const DEFA={3:-90,4:45,5:-90,6:0,8:22.5};   // 기본 각도: 세모 위로 뾰족, 네모 정사각형, 오각 위로 뾰족, 육각 옆으로 뾰족, 팔각 평평
+const EMOJI='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+/* ---------- 마그넷: 판 하나를 처음 깨면 그 판의 기념품 마그넷을 얻어요 (판 순서와 같음) ---------- */
+const MAGNETS=[
+ {e:'🪁',name:'전통 연',c:'대한민국',d:'설날에 날리던 우리나라 연이에요. 가운데 구멍이 뚫린 방패연은 구멍으로 바람이 빠져나가서 센 바람에도 잘 날아요.'},
+ {e:'🗻',name:'후지산',c:'일본',d:'일본에서 가장 높은 산이에요. 꼭대기에 하얀 눈 모자를 쓰고 있어요.'},
+ {e:'🐼',name:'판다',c:'중국',d:'하루의 대부분을 대나무를 먹으며 보내는 곰이에요. 중국 산속의 대나무 숲에 살아요.'},
+ {e:'🗽',name:'자유의 여신상',c:'미국',d:'뉴욕 바닷가에서 횃불을 높이 든 커다란 동상이에요. 프랑스가 미국에 준 선물이에요.'},
+ {e:'💂',name:'근위병',c:'영국',d:'런던의 궁전을 지키는 병사예요. 털이 북슬북슬한 높고 까만 모자를 써요.'},
+ {e:'🥖',name:'바게트',c:'프랑스',d:'길쭉하고 겉이 바삭한 프랑스 빵이에요. 아침마다 빵집에서 갓 구운 바게트를 사 가요.'},
+ {e:'🍕',name:'피자',c:'이탈리아',d:'이탈리아 나폴리에서 시작된 음식이에요. 토마토, 치즈, 바질 피자는 이탈리아 국기 색을 닮았어요.'},
+ {e:'🌷',name:'튤립',c:'네덜란드',d:'봄이 되면 네덜란드 들판이 빨강, 노랑, 분홍 튤립 줄무늬로 물들어요.'},
+ {e:'🐫',name:'낙타',c:'이집트',d:'물을 오래 안 마셔도 사막을 걸을 수 있는 동물이에요. 낙타를 타고 피라미드를 구경해요.'},
+ {e:'🐘',name:'코끼리',c:'인도',d:'인도에서는 코끼리를 지혜와 행운의 동물로 아껴요. 축제 때는 알록달록하게 꾸미기도 해요.'},
+ {e:'🛺',name:'툭툭',c:'태국',d:'바퀴가 세 개 달린 작은 택시예요. "툭툭툭" 엔진 소리를 내며 방콕 골목을 달려요.'},
+ {e:'🦘',name:'캥거루',c:'호주',d:'배 주머니에 아기를 넣고 다니는 동물이에요. 긴 뒷다리로 껑충껑충 뛰어요.'},
+ {e:'🍁',name:'단풍잎',c:'캐나다',d:'캐나다 국기 가운데에 있는 빨간 잎이에요. 단풍나무 수액으로 달콤한 메이플 시럽을 만들어요.'},
+ {e:'🌮',name:'타코',c:'멕시코',d:'옥수수로 만든 얇은 빵에 고기와 채소를 싸 먹는 멕시코 음식이에요.'},
+ {e:'⚽',name:'축구공',c:'브라질',d:'브라질은 월드컵에서 다섯 번이나 우승한 축구의 나라예요. 바닷가에서도 골목에서도 공을 차요.'},
+ {e:'🪆',name:'마트료시카',c:'러시아',d:'인형을 열면 더 작은 인형이, 그걸 열면 또 더 작은 인형이 나오는 나무 인형이에요.'},
+ {e:'🧀',name:'구멍 치즈',c:'스위스',d:'구멍이 숭숭 뚫린 스위스 치즈예요. 치즈가 익는 동안 생긴 작은 가스 방울이 구멍이 됐어요.'},
+ {e:'🏛️',name:'파르테논 신전',c:'그리스',d:'2,400년도 더 전에 아테네 언덕 위에 지은 하얀 돌기둥 신전이에요.'},
+ {e:'🦒',name:'기린',c:'케냐',d:'케냐 초원에 사는, 목이 가장 긴 동물이에요. 높은 나무 꼭대기 잎도 쏙쏙 따 먹어요.'},
+ {e:'🧿',name:'나자르 본주',c:'튀르키예',d:'파란 눈 모양 유리 구슬이에요. 나쁜 기운을 막아 준다고 믿어서 문이나 가방에 달아요.'}
+];
+const STEEL={name:'쇠구슬',c:'기본',d:'반짝반짝 쇠구슬이에요. 눈이 자석 쪽을 쳐다봐요. 판을 깨면 세계 여러 나라 마그넷으로 바꿀 수 있어요.'};
+
+/* ---------- 나만의 판: 판을 5개 깰 때마다 쓸 수 있는 자석이 늘어나요 ---------- */
+const TIERS=[{need:0,what:'세모·네모 자석'},{need:5,what:'오각·육각 자석'},{need:10,what:'빙글 도는 회전 자석'},{need:15,what:'자석 크기 바꾸기'},{need:20,what:'보라색 팔각 자석'}];
 
 /* ---------- 판 만들기 도우미 ----------
-   P = 고정 도형, R = 회전 도형, gate = 벽에서 벽까지 고정 도형을 채우고 gx 자리에 폭 gw 틈을 남김 */
+   P = 고정 도형, R = 회전 도형, wall = 벽에서 벽까지 고정 도형을 채우고 [틈x, 틈폭] 자리마다 틈을 남김 */
 function hwOf(n,r,a){let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(Math.cos(a*PI/180+i*TAU/n)));return m*r}
 function P(n,x,y,r=38,a=DEFA[n]){return{n,x,y,r,a,lock:1}}
 function R(n,x,y,r=40,a=DEFA[n]){return{n,x,y,r,a,lock:0}}
-function gate(y,gx,gw,ns=[4,6],r=38){const o=[];let k=0,e=gx-gw/2;
- while(e>12){const n=ns[k++%ns.length],h=hwOf(n,r,DEFA[n]);o.push(P(n,e-h,y,r));e-=2*h+8}
- k=1;e=gx+gw/2;
- while(e<W-12){const n=ns[k++%ns.length],h=hwOf(n,r,DEFA[n]);o.push(P(n,e+h,y,r));e+=2*h+8}
+function wall(y,gaps,ns=[4,6],r=38){const o=[];let k=0;const nx=()=>{const n=ns[k++%ns.length];return[n,hwOf(n,r,DEFA[n])]};
+ gaps=gaps.map(([gx,gw])=>[gx-gw/2,gx+gw/2]).sort((a,b)=>a[0]-b[0]);
+ let e=gaps[0][0];while(e>12){const[n,h]=nx();o.push(P(n,e-h,y,r));e-=2*h+8}
+ for(let i=0;i+1<gaps.length;i++){const a=gaps[i][1],b=gaps[i+1][0],row=[];let x=a;
+  for(;;){const n=ns[k%ns.length],h=hwOf(n,r,DEFA[n]);if(x+2*h>b)break;k++;row.push([n,x+h]);x+=2*h+8}
+  const sh=(b-(x-8))/2;for(const[n,cx]of row)o.push(P(n,cx+sh,y,r))}
+ e=gaps[gaps.length-1][1];while(e<W-12){const[n,h]=nx();o.push(P(n,e+h,y,r));e+=2*h+8}
  return o}
+function gate(y,gx,gw,ns,r){return wall(y,[[gx,gw]],ns,r)}
 function forest(y0,rows,step,spin){const o=[];const ns=[3,4,5,6];let k=0;
  for(let j=0;j<rows;j++){const y=y0-j*step,xs=j%2?[0,180,360]:[90,270];
   for(const x of xs){const n=ns[k++%4],edge=x===0||x===360;o.push(spin&&!edge?R(n,x,y,34):P(n,x,y,34))}}
  return o}
+/* 줄 단위로 판 짓기: 'g 틈x 틈폭' 한 틈 벽, 'G x1 x2 틈폭' 두 틈 벽, 'p x' 기둥,
+   'sd' 가운데 회전 마름모 문, 'st' 가운데 회전 큰 세모 문, 'tt' 회전 세모 둘, 'dd' 회전 마름모 둘, 'pp' 회전 오각 둘,
+   'fa'/'fb' 숲 줄(고정), 'ra'/'rb' 숲 줄(회전). 깃발은 세 줄마다 빈자리에 자동으로 */
+const NSC=[[4,6],[3,5],[6,4],[5,3],[4,3],[6,5]];
+function rowOf(tok,y,j){const[t,...a]=tok.split(' '),v=a.map(Number),ns=NSC[j%NSC.length];
+ switch(t){
+  case 'g':return wall(y,[[v[0],v[1]]],ns);
+  case 'G':return wall(y,[[v[0],v[2]],[v[1],v[2]]],ns);
+  case 'p':return[P(ns[0],v[0],y,30)];
+  case 'sd':return[P(6,20,y,40),R(4,180,y,44,0),P(6,340,y,40)];
+  case 'st':return[P(5,25,y,38),R(3,180,y,50,0),P(5,335,y,38)];
+  case 'tt':return[R(3,110,y,40),R(3,250,y,40)];
+  case 'dd':return[R(4,90,y,42,0),P(6,180,y,30),R(4,270,y,42,0)];
+  case 'pp':return[R(5,100,y,38),R(5,260,y,38)];
+  case 'fa':case 'ra':return[90,270].map((x,i)=>(t==='ra'?R:P)([3,4,5,6][(j+i)%4],x,y,34));
+  case 'fb':case 'rb':return[0,180,360].map((x,i)=>(t==='rb'&&x===180?R:P)([3,4,5,6][(j+i)%4],x,y,34));
+ }
+ throw new Error('모르는 줄: '+tok)}
+function course(w,name,tip,sp,toks){const n=toks.length,h=380+(n-1)*sp,shapes=[],flags=[];
+ toks.forEach((t,j)=>shapes.push(...rowOf(t,h-220-j*sp,j)));
+ for(let j=2;j<n-1;j+=3){const y=h-220-j*sp-sp/2;
+  const x=[180,120,240,80,280].find(x=>shapes.every(s=>nearest(x,y,{...s,ang:s.a*PI/180})[0]>PR+34));if(x!==undefined)flags.push([x,y])}
+ return{w,name,tip,h,start:[180,h-50],flags,shapes}}
 
-/* 판 데이터: h = 판 높이(아래가 시작, 맨 위 가운데가 출구). 나중에 levels.json으로 뺄 수 있게 숫자만 */
+/* 판 데이터: h = 판 높이(아래가 시작, 맨 위 가운데가 출구) */
 const LEVELS=[
  {w:1,name:'자석이랑 인사해요',h:1100,start:[180,1050],flags:[[180,440]],
   tip:'화면 아무 데나 누르고 끌면 쇠구슬이 움직여요. 도형에 붙지 않게 위로 올라가요.',
@@ -78,6 +168,8 @@ const LEVELS=[
   tip:'틈이 조금 좁아졌어요. 천천히 가운데로 지나가요.',
   shapes:[...gate(1820,180,100,[6,4]),...gate(1600,80,100,[3,4]),P(6,250,1460,30),...gate(1300,280,100,[5,6]),P(3,130,1150,32),
           ...gate(1000,180,95,[4,5]),...gate(780,90,95,[6,3]),...gate(560,270,95,[4,6]),P(5,180,410,30),...gate(260,180,95,[3,6])]},
+ course(1,'두 갈래 길','틈이 두 개씩 있어요. 어느 쪽으로 갈지 골라요.',230,
+  ['G 90 270 110','g 180 110','G 60 300 100','g 180 100','G 90 270 100','p 180']),
  {w:2,name:'빙글빙글 문',h:1300,start:[180,1250],flags:[[180,870],[180,570]],
   tip:'가운데 흰 점 도형은 쇠구슬을 당기면서 빙글 돌아요. 돌려서 틈을 넓혀 보세요.',
   shapes:[P(6,20,1020,40),R(4,180,1020,40,0),P(6,340,1020,40),
@@ -102,15 +194,44 @@ const LEVELS=[
           P(5,25,900,38),R(3,180,900,50,0),P(5,335,900,38),
           ...gate(680,180,100,[6,4]),
           R(4,90,470,42,0),P(6,180,470,30),R(4,270,470,42,0),
-          P(4,30,240,40),R(4,180,240,46,0),P(4,330,240,40)]}
+          P(4,30,240,40),R(4,180,240,46,0),P(4,330,240,40)]},
+ course(2,'회전 미로','돌아가는 도형과 벽이 번갈아 나와요.',230,
+  ['sd','g 90 110','tt','g 270 110','dd','st','pp']),
+ course(3,'좁은 지그재그','틈이 더 좁아지고, 틈 너머에 기둥이 숨어 있어요.',210,
+  ['g 80 95','p 250','g 280 95','p 110','g 80 95','p 250','g 280 95','g 180 95']),
+ course(3,'섞인 숲','멈춘 도형과 도는 도형이 섞인 숲이에요.',150,
+  ['fa','rb','fa','fb','ra','fb','fa','rb','ra','fb','fa']),
+ course(3,'돌림 문 세 개','돌림 문을 세 번 지나가요. 문이 돌 때까지 기다려도 돼요.',230,
+  ['g 180 110','sd','st','sd','g 90 100','tt','sd']),
+ course(3,'갈림길','틈 두 개 중 덜 당기는 쪽을 찾아요.',220,
+  ['G 90 270 100','tt','g 180 100','G 70 290 95','dd','G 90 270 95','pp','g 180 95']),
+ course(3,'긴 탈출','길이가 길어졌어요. 깃발을 꼭 챙겨요.',220,
+  ['g 180 100','sd','g 80 95','p 250','g 280 95','tt','G 90 270 95','dd','st','g 180 95']),
+ course(4,'빙빙 숲','숲 전체가 빙글빙글 돌아요.',140,
+  ['ra','rb','ra','rb','ra','rb','ra','rb','ra','rb','ra','rb','ra']),
+ course(4,'좁은 문 연속','좁은 문이 계속 나와요. 천천히, 가운데로.',190,
+  ['g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90']),
+ course(4,'회전 계단','도는 문만 계속 나와요.',200,
+  ['sd','tt','st','dd','sd','pp','st','tt','sd']),
+ course(4,'자석 성','두 갈래 문, 기둥, 돌림 문이 모두 있는 성이에요.',210,
+  ['G 90 270 90','p 180','g 180 90','dd','G 70 290 90','st','g 80 90','pp','g 280 90','sd','g 180 90']),
+ course(4,'마지막 탈출','세계 일주의 마지막 판! 지금까지 배운 걸 다 써 봐요.',210,
+  ['g 180 95','sd','G 90 270 90','tt','g 70 90','p 250','g 290 90','dd','rb','ra','st','G 90 270 90','sd','g 180 90'])
 ];
+const WNAME={1:'월드 1 · 피해서 지나가기',2:'월드 2 · 돌려서 길 열기',3:'월드 3 · 섞어서 지나가기',4:'월드 4 · 세계 일주 도전'};
 const NUM=i=>{const L=LEVELS[i];return `${L.w}-${LEVELS.slice(0,i+1).filter(o=>o.w===L.w).length}`};
 
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const ov=document.getElementById('ov'),card=document.getElementById('card');
-let scale=1,ox=0,VH=640,dpr=1,lvl=0,S=null,paused=true,camY=0;
-let best=[];
-try{best=JSON.parse(localStorage.getItem('mm_best'))||[]}catch(e){}
+const $=id=>document.getElementById(id);
+let scale=1,ox=0,VH=640,dpr=1,lvl=0,cur=LEVELS[0],S=null,paused=true,camY=0,mode='play';
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let best=store.get('mm_best2',[]);            // 판별 최고 별 (0 = 아직)
+let skin=store.get('mm_ball',-1);             // -1 = 쇠구슬, 0~19 = 마그넷
+let customs=store.get('mm_custom',[]);        // 나만의 판 목록
+const clears=()=>LEVELS.reduce((a,_,i)=>a+(best[i]>0?1:0),0);
+const hasMag=i=>best[i]>0;
+if(skin>=0&&!hasMag(skin))skin=-1;
 
 function resize(){dpr=window.devicePixelRatio||1;const vw=innerWidth,vh=innerHeight;cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
  scale=Math.min(vw/W,vh/480);ox=(vw-W*scale)/2;VH=vh/scale}
@@ -134,13 +255,15 @@ function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
  return{fx,fy,strong:sf>25?strong:null}}
 
 /* ---------- 상태 ---------- */
-function load(i){lvl=i;const L=LEVELS[i];
+// i = 판 번호, 또는 나만의 판 객체
+function load(i){const L=typeof i==='number'?LEVELS[i]:i;lvl=typeof i==='number'?i:-1;cur=L;
  S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,ang:s.a*PI/180,w:0,lock:!!s.lock})),
     flags:L.flags.map(f=>({x:f[0],y:f[1],on:false})),
     p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
     caught:null,inv:0,count:0,time:0,won:false,pull:[0,0],strong:null,t:0,look:[0,-1],moved:false};
  camY=camTarget()}
 function camTarget(){return Math.max(-70,Math.min(S.h-VH+30,S.p.y-VH*0.36))}
+const title=()=>lvl<0?`내 판 · ${cur.name}`:`${NUM(lvl)} ${cur.name}`;
 
 /* ---------- 입력: 투명 조이스틱 (누른 자리에 생김) ---------- */
 const joy={id:null,bx:0,by:0,kx:0,ky:0,vx:0,vy:0};
@@ -150,11 +273,13 @@ const BTN={menu:[8,10,40,32],restart:[W-48,10,40,32]};
 function hit(b,x,y){return x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3]}
 function joySet(x,y){let dx=x-joy.bx,dy=y-joy.by;const l=Math.hypot(dx,dy);if(l>JR){dx*=JR/l;dy*=JR/l}joy.kx=dx;joy.ky=dy;
  const m=Math.min(1,l/JR);if(m<0.12){joy.vx=joy.vy=0}else{const k=(m-0.12)/0.88/(l||1);joy.vx=(x-joy.bx)*k;joy.vy=(y-joy.by)*k;const vl=Math.hypot(joy.vx,joy.vy);if(vl>1){joy.vx/=vl;joy.vy/=vl}}}
-cv.addEventListener('pointerdown',e=>{initAudio();if(paused)return;const[x,y]=toS(e);
- if(hit(BTN.menu,x,y)){menu();return}if(hit(BTN.restart,x,y)){load(lvl);return}
+cv.addEventListener('pointerdown',e=>{initAudio();const[x,y]=toS(e);
+ if(mode==='edit'){edDown(e,x,y);return}
+ if(paused)return;
+ if(hit(BTN.menu,x,y)){menu();return}if(hit(BTN.restart,x,y)){load(lvl<0?cur:lvl);return}
  if(joy.id===null){joy.id=e.pointerId;joy.bx=x;joy.by=y;joySet(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;const[x,y]=toS(e);joySet(x,y)});
-const up=e=>{if(e.pointerId===joy.id){joy.id=null;joy.vx=joy.vy=0}};
+cv.addEventListener('pointermove',e=>{const[x,y]=toS(e);if(mode==='edit'){edMove(e,x,y);return}if(e.pointerId!==joy.id)return;joySet(x,y)});
+const up=e=>{if(mode==='edit'){const[x,y]=toS(e);edUp(e,x,y);return}if(e.pointerId===joy.id){joy.id=null;joy.vx=joy.vy=0}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
@@ -196,12 +321,12 @@ function draw(){
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#1b2140';g.fillRect(0,0,cv.width,cv.height);
  g.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,0);
  g.save();g.beginPath();g.rect(0,0,W,VH);g.clip();
- board();progress();joyDraw();hint();
- g.restore();hud();
+ board();if(mode==='play'){progress();joyDraw();hint()}
+ g.restore();if(mode==='play')hud();
 }
 function board(){
  g.save();g.translate(0,-camY);
- const y0=Math.max(0,camY),y1=Math.min(S.h,camY+VH);
+ const y0=Math.max(0,camY),y1=Math.min(S.h,camY+VH),edit=mode==='edit';
  // 철판 현관문
  const gr=g.createLinearGradient(0,y0,W,y0+VH);gr.addColorStop(0,'#eef1f6');gr.addColorStop(.5,'#d9dee8');gr.addColorStop(1,'#c9d0dd');
  rr(0,0,W,S.h,12);g.fillStyle=gr;g.fill();
@@ -213,16 +338,19 @@ function board(){
  g.fillStyle='#2a8f58';g.font='15px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('출구 ▲',W/2,20);
  g.fillStyle='rgba(255,248,236,.75)';g.fillText('여기로 나가요!',W/2,-30);
  // 시작 표시
- const L=LEVELS[lvl];g.strokeStyle='rgba(60,70,100,.35)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(L.start[0],L.start[1],16,0,TAU);g.stroke();g.setLineDash([]);
+ g.strokeStyle=edit&&S.badPts?.has('start')?'#e0302a':'rgba(60,70,100,.35)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(cur.start[0],cur.start[1],16,0,TAU);g.stroke();g.setLineDash([]);
  // 깃발
- for(const f of S.flags){if(f.y<y0-30||f.y>y1+30)continue;g.strokeStyle='#4b4f63';g.lineWidth=2;g.beginPath();g.moveTo(f.x-4,f.y+10);g.lineTo(f.x-4,f.y-12);g.stroke();
-  g.fillStyle=f.on?'#ff7a3d':'#a7aec0';g.beginPath();g.moveTo(f.x-4,f.y-12);g.lineTo(f.x+10,f.y-7);g.lineTo(f.x-4,f.y-2);g.fill()}
+ S.flags.forEach((f,i)=>{if(f.y<y0-30||f.y>y1+30)return;g.strokeStyle='#4b4f63';g.lineWidth=2;g.beginPath();g.moveTo(f.x-4,f.y+10);g.lineTo(f.x-4,f.y-12);g.stroke();
+  g.fillStyle=f.on?'#ff7a3d':'#a7aec0';g.beginPath();g.moveTo(f.x-4,f.y-12);g.lineTo(f.x+10,f.y-7);g.lineTo(f.x-4,f.y-2);g.fill();
+  if(edit&&S.badPts?.has('f'+i)){g.strokeStyle='#e0302a';g.setLineDash([3,3]);g.beginPath();g.arc(f.x,f.y,16,0,TAU);g.stroke();g.setLineDash([])}});
  const vis=S.shapes.filter(s=>s.y+s.r>y0-10&&s.y-s.r<y1+10);
  // 자력 표시
- if(!S.caught&&S.inv<=0)for(const s of vis)for(const m of mags(s)){const d=Math.hypot(m[0]-S.p.x,m[1]-S.p.y);if(d<RANGE*1.25){const k=Math.max(0,1-d/(RANGE*1.25));
+ if(!edit&&!S.caught&&S.inv<=0)for(const s of vis)for(const m of mags(s)){const d=Math.hypot(m[0]-S.p.x,m[1]-S.p.y);if(d<RANGE*1.25){const k=Math.max(0,1-d/(RANGE*1.25));
   g.fillStyle=`rgba(255,90,60,${k*.35})`;g.beginPath();g.arc(m[0],m[1],6+k*12,0,TAU);g.fill()}}
  for(const s of vis)shape(s);
- if(S.strong&&!S.caught){g.strokeStyle='rgba(230,70,50,.7)';g.lineWidth=2;g.setLineDash([3,4]);g.beginPath();g.moveTo(S.p.x,S.p.y);g.lineTo(S.strong[0],S.strong[1]);g.stroke();g.setLineDash([])}
+ if(edit){S.shapes.forEach((s,i)=>{if(S.bad?.has(i)){g.strokeStyle='#e0302a';g.lineWidth=3;g.setLineDash([6,4]);g.beginPath();g.arc(s.x,s.y,s.r+8,0,TAU);g.stroke();g.setLineDash([])}});
+  const p=sel&&itemPos(sel);if(p){const r=sel.kind==='shape'?E.shapes[sel.i].r+12:22;g.strokeStyle='#ff7a3d';g.lineWidth=3;g.setLineDash([5,5]);g.beginPath();g.arc(p[0],p[1],r,0,TAU);g.stroke();g.setLineDash([])}}
+ if(!edit&&S.strong&&!S.caught){g.strokeStyle='rgba(230,70,50,.7)';g.lineWidth=2;g.setLineDash([3,4]);g.beginPath();g.moveTo(S.p.x,S.p.y);g.lineTo(S.strong[0],S.strong[1]);g.stroke();g.setLineDash([])}
  ball();
  g.restore();
 }
@@ -239,13 +367,18 @@ function ball(){const p=S.p;if(S.inv>0&&Math.floor(S.t*10)%2)return;
  let jx=0,jy=0;const pl=Math.hypot(...S.pull);if(pl>120&&!S.caught){jx=(Math.random()-.5)*1.6;jy=(Math.random()-.5)*1.6}
  const x=p.x+jx,y=p.y+jy;
  g.fillStyle='rgba(20,25,45,.25)';g.beginPath();g.ellipse(x+2,y+4,PR,PR*.7,0,0,TAU);g.fill();
- const gr=g.createRadialGradient(x-3,y-4,1,x,y,PR+2);gr.addColorStop(0,'#ffffff');gr.addColorStop(.45,'#b9c0cc');gr.addColorStop(1,'#5d6578');
- g.fillStyle=gr;g.beginPath();g.arc(x,y,PR,0,TAU);g.fill();
- const lk=pl>30?[S.pull[0]/pl,S.pull[1]/pl]:S.look;
- if(S.caught){g.strokeStyle='#26243a';g.lineWidth=1.5;for(const sx of[-3.2,3.2]){g.beginPath();g.moveTo(x+sx-1.6,y-2.6);g.lineTo(x+sx+1.6,y-.4);g.moveTo(x+sx+1.6,y-2.6);g.lineTo(x+sx-1.6,y-.4);g.stroke()}
-  g.fillStyle='#ff7a3d';g.font='16px Jua, sans-serif';g.textAlign='center';g.fillText('철컥!',x,y-20)}
- else{for(const sx of[-3.2,3.2]){g.fillStyle='#fff';g.beginPath();g.arc(x+sx,y-1.5,2.4,0,TAU);g.fill();g.fillStyle='#26243a';g.beginPath();g.arc(x+sx+lk[0]*1.1,y-1.5+lk[1]*1.1,1.3,0,TAU);g.fill()}
-  if(pl>120){g.fillStyle='#7fc8ff';g.beginPath();g.ellipse(x+PR-1,y-PR+1,1.6,2.4,0,0,TAU);g.fill()}}
+ if(skin>=0){ // 기념품 마그넷: 동그란 판 위에 그림
+  g.fillStyle='#fff8ec';g.beginPath();g.arc(x,y,PR+1.5,0,TAU);g.fill();g.strokeStyle='#ff7a3d';g.lineWidth=2;g.stroke();
+  g.font=`14px ${EMOJI}`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(MAGNETS[skin].e,x,y+1);
+ }else{
+  const gr=g.createRadialGradient(x-3,y-4,1,x,y,PR+2);gr.addColorStop(0,'#ffffff');gr.addColorStop(.45,'#b9c0cc');gr.addColorStop(1,'#5d6578');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,PR,0,TAU);g.fill();
+  const lk=pl>30?[S.pull[0]/pl,S.pull[1]/pl]:S.look;
+  if(S.caught){g.strokeStyle='#26243a';g.lineWidth=1.5;for(const sx of[-3.2,3.2]){g.beginPath();g.moveTo(x+sx-1.6,y-2.6);g.lineTo(x+sx+1.6,y-.4);g.moveTo(x+sx+1.6,y-2.6);g.lineTo(x+sx-1.6,y-.4);g.stroke()}}
+  else for(const sx of[-3.2,3.2]){g.fillStyle='#fff';g.beginPath();g.arc(x+sx,y-1.5,2.4,0,TAU);g.fill();g.fillStyle='#26243a';g.beginPath();g.arc(x+sx+lk[0]*1.1,y-1.5+lk[1]*1.1,1.3,0,TAU);g.fill()}
+ }
+ if(S.caught){g.fillStyle='#ff7a3d';g.font='16px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('철컥!',x,y-20)}
+ else if(pl>120){g.fillStyle='#7fc8ff';g.beginPath();g.ellipse(x+PR,y-PR,1.6,2.4,0,0,TAU);g.fill()}
 }
 function progress(){ // 오른쪽 얇은 진행 막대: 위가 출구
  const x=W-9,t=HUD+14,b=VH-24,h=b-t,Y=y=>t+h*Math.max(0,Math.min(1,y/S.h));
@@ -265,43 +398,161 @@ function hud(){
  const gr=g.createLinearGradient(0,0,0,HUD);gr.addColorStop(0,'rgba(27,33,64,.95)');gr.addColorStop(1,'rgba(27,33,64,.75)');
  g.fillStyle=gr;g.fillRect(-ox/scale,0,W+2*ox/scale,HUD);
  g.fillStyle='#fff8ec';g.font='19px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';
- g.fillText(`${NUM(lvl)} ${LEVELS[lvl].name}`,W/2,20);
+ g.fillText(title(),W/2,20,W-120);
  g.font='13px Jua, sans-serif';g.fillStyle='rgba(255,248,236,.7)';g.fillText(`철컥 ${S.count}번`,W/2,40);
  for(const[k,b]of Object.entries(BTN)){rr(...b,10);g.fillStyle='#2c3460';g.fill();g.fillStyle='#fff8ec';g.font='18px Jua, sans-serif';g.fillText(k==='menu'?'☰':'↺',b[0]+b[2]/2,b[1]+b[3]/2+1)}
 }
 
 /* ---------- 화면 흐름 ---------- */
-let onResume=null;
 function show(html){card.innerHTML=html;ov.classList.remove('hide');paused=true;joy.id=null;joy.vx=joy.vy=0}
 function hide(){ov.classList.add('hide');paused=false;last=performance.now()}
+const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
 function starsOf(c){return c===0?3:c<=2?2:1}
 function starHtml(n){return [0,1,2].map(i=>i<n?'★':'<span class="off">★</span>').join('')}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위의 도형들이 쇠구슬을 끌어당겨요. 붙지 않게 피해서 맨 위 출구로 나가요!</p>
- <div class="how"><b>움직이기</b><span>화면 아무 데나 누르고 끌면 조이스틱이 생겨요. 끄는 쪽으로 계속 굴러가요.</span><b>자석</b><span>도형 가장자리의 점이 자석이에요. 가까울수록 세게 당겨요.</span><b>회전</b><span>가운데 흰 점 도형은 끌어당기는 힘에 빙글 돌아요. 길을 바꿀 수 있어요.</span><b>철컥</b><span>붙어도 괜찮아요. 시작점이나 깃발에서 다시 해요.</span></div>
+ <div class="how"><b>움직이기</b><span>화면 아무 데나 누르고 끌면 조이스틱이 생겨요. 끄는 쪽으로 계속 굴러가요.</span><b>자석</b><span>도형 가장자리의 점이 자석이에요. 가까울수록 세게 당겨요.</span><b>회전</b><span>가운데 흰 점 도형은 끌어당기는 힘에 빙글 돌아요. 길을 바꿀 수 있어요.</span><b>철컥</b><span>붙어도 괜찮아요. 시작점이나 깃발에서 다시 해요.</span><b>마그넷</b><span>판을 깰 때마다 세계 여러 나라 기념품 마그넷을 얻어요. 쇠구슬 대신 굴릴 수 있어요.</span><b>나만의 판</b><span>내가 직접 판을 만들어요. 판을 5개 깰 때마다 쓸 수 있는 자석이 늘어나요.</span></div>
  <button id="go">시작하기</button><p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
- document.getElementById('go').onclick=()=>{initAudio();startLevel(0)}}
-function startLevel(i){load(i);show(`<h1>${NUM(i)} ${LEVELS[i].name}</h1><p>${LEVELS[i].tip}</p><button id="go">출발!</button>`);document.getElementById('go').onclick=hide}
-function win(){S.won=true;const st=starsOf(S.count);best[lvl]=Math.max(best[lvl]||0,st);try{localStorage.setItem('mm_best',JSON.stringify(best))}catch(e){}
+ on('go',()=>{initAudio();menu()})}
+function startLevel(i){mode='play';edUI(false);load(i);
+ show(`<h1>${esc(title())}</h1><p>${lvl<0?'내가 만든 판이에요. 출구까지 가 보세요!':cur.tip}</p><button id="go">출발!</button>`);on('go',hide)}
+function win(){S.won=true;resumable=false;const st=starsOf(S.count);
  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*110));
+ if(lvl<0){show(`<h1>내 판 탈출!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
+  <button class="sec" id="re">다시</button><button id="ed">고치기</button><button class="sec" id="mn">판 고르기</button>`);
+  on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
+ const first=!(best[lvl]>0),before=clears();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best2',best);
+ const after=clears(),tier=TIERS.find(t=>t.need>0&&t.need>before&&t.need<=after),m=MAGNETS[lvl];
  const lastLv=lvl===LEVELS.length-1;
  show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
+ ${first&&m?`<div class="mag"><div class="big">${m.e}</div><b>새 마그넷! ${m.c} · ${m.name}</b><p>${m.d}</p><button class="ok" id="use">이 마그넷으로 굴리기</button></div>`:''}
+ ${tier?`<p class="unlock">🛠 나만의 판에서 <b>${tier.what}</b>을(를) 쓸 수 있어요!</p>`:''}
  <button class="sec" id="re">다시</button><button id="nx">${lastLv?'판 고르기':'다음 판'}</button>`);
- document.getElementById('re').onclick=()=>startLevel(lvl);
- document.getElementById('nx').onclick=()=>lastLv?menu():startLevel(lvl+1)}
-function menu(){const ws=[...new Set(LEVELS.map(L=>L.w))];
- const names={1:'월드 1 · 피해서 지나가기',2:'월드 2 · 돌려서 길 열기'};
- show(`<h1>판 고르기</h1>${ws.map(w=>`<h2>${names[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':`<button data-i="${i}">${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):'아직'}</small></button>`).join('')}</div>`).join('')}
- ${S&&!S.won?'<button class="sec" id="back">계속하기</button>':''}<button class="sec" id="help">규칙 보기</button>`);
- card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));document.getElementById('help').onclick=intro;
- const bk=document.getElementById('back');if(bk)bk.onclick=hide}
+ on('use',()=>{skin=lvl;store.set('mm_ball',skin);$('use').textContent='✓ 이 마그넷으로 굴려요';$('use').disabled=true});
+ on('re',()=>startLevel(lvl));on('nx',()=>lastLv?menu():startLevel(lvl+1))}
+function menu(){mode='play';edUI(false);
+ const ws=[...new Set(LEVELS.map(L=>L.w))],c=clears(),mg=MAGNETS.filter((_,i)=>hasMag(i)).length;
+ show(`<h1>판 고르기</h1>${ws.map(w=>`<h2>${WNAME[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':
+   `<button data-i="${i}">${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):'아직'}</small></button>`).join('')}</div>`).join('')}
+ <button class="ok" id="mg">🧲 마그넷 모음 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><br>
+ ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':''}<button class="sec" id="help">규칙 보기</button>`);
+ card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
+ on('help',intro);on('mg',collection);on('my',myBoards);on('back',hide)}
+let resumable=false;   // 판을 하는 중에 메뉴를 열었을 때만 "계속하기"
+
+/* ---------- 마그넷 모음 ---------- */
+function collection(){
+ const cell=(i)=>{const m=i<0?STEEL:MAGNETS[i],got=i<0||hasMag(i);
+  return `<button data-m="${i}" class="${got?'':'lock'} ${skin===i?'on':''}"><span class="e">${i<0?'<span class="steel"></span>':got?m.e:'❔'}</span>${got?m.c:NUM(i)}</button>`};
+ show(`<h1>마그넷 모음</h1><p class="note">판을 처음 깨면 그 나라 마그넷을 얻어요. 눌러서 굴릴 구슬을 골라요.</p>
+ <div class="mg">${[-1,...MAGNETS.keys()].map(cell).join('')}</div><button class="sec" id="mn">판 고르기</button>`);
+ card.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>magDetail(+b.dataset.m));on('mn',menu)}
+function magDetail(i){const m=i<0?STEEL:MAGNETS[i],got=i<0||hasMag(i);
+ if(!got){show(`<h1>❔</h1><p><b>${NUM(i)} ${esc(LEVELS[i].name)}</b> 판을 깨면 얻어요.</p><button class="sec" id="bk">돌아가기</button>`);on('bk',collection);return}
+ show(`<div class="mag"><div class="big">${i<0?'<span class="steel"></span>':m.e}</div><b>${m.c} · ${m.name}</b><p>${m.d}</p></div>
+ ${skin===i?'<p>지금 이 구슬로 굴리고 있어요.</p>':'<button class="ok" id="use">이걸로 굴리기</button>'}<button class="sec" id="bk">돌아가기</button>`);
+ on('use',()=>{skin=i;store.set('mm_ball',skin);collection()});on('bk',collection)}
+
+/* ---------- 나만의 판 ---------- */
+const canN=n=>{const c=clears();return n<=4||(n<=6&&c>=5)||(n===8&&c>=20)};
+const canSpin=()=>clears()>=10,canSize=()=>clears()>=15;
+const needOf=n=>n<=4?0:n<=6?5:20;
+function saveCustoms(){store.set('mm_custom',customs)}
+function myBoards(){const c=clears();
+ show(`<h1>나만의 판</h1><p class="note">지금까지 판 ${c}개를 깼어요.</p>
+ <div class="tiers">${TIERS.map(t=>c>=t.need?`✓ ${t.what}`:`<span class="no">🔒 ${t.what} · 판 ${t.need}개 깨면</span>`).join('<br>')}</div>
+ ${customs.length?customs.map((b,i)=>`<div class="my"><span>${esc(b.name)}</span><button class="ok" data-p="${i}" aria-label="${esc(b.name)} 해보기">▶</button><button data-e="${i}">고치기</button><button class="del" data-d="${i}" aria-label="${esc(b.name)} 지우기">🗑</button></div>`).join(''):'<p>아직 만든 판이 없어요.</p>'}
+ <button id="new">＋ 새 판 만들기</button><button class="sec" id="mn">판 고르기</button>`);
+ card.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>startLevel(customs[+b.dataset.p]));
+ card.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(customs[+b.dataset.e]));
+ card.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;
+  show(`<h1>지울까요?</h1><p>"${esc(customs[i].name)}" 판을 지우면 되돌릴 수 없어요.</p><button class="sec" id="no">아니요</button><button id="yes">지우기</button>`);
+  on('no',myBoards);on('yes',()=>{customs.splice(i,1);saveCustoms();myBoards()})});
+ on('new',()=>{let k=customs.length+1;while(customs.some(b=>b.name==='내 판 '+k))k++;
+  const b={name:'내 판 '+k,h:1600,start:[180,1550],flags:[],shapes:[]};customs.push(b);saveCustoms();edit(b)});
+ on('mn',menu)}
+
+/* 편집기: 도형을 고르고 판을 누르면 놓여요. 놓인 걸 끌면 옮겨지고, 빈 곳을 끌면 판이 위아래로 움직여요. */
+let E=null,sel=null,tool=4,ed=null;
+const edTop=$('edTop'),edBot=$('edBot');
+function edUI(v){edTop.classList.toggle('hide',!v);edBot.classList.toggle('hide',!v)}
+function edit(b){resumable=false;E=b;mode='edit';sel=null;if(typeof tool==='number'&&!canN(tool))tool=4;ov.classList.add('hide');paused=true;edUI(true);
+ edRebuild();camY=edCam(E.h);edRender()}
+const edMaxCam=()=>E.h-VH+(edBot.offsetHeight||140)/scale+10;
+const edMinCam=()=>-((edTop.offsetHeight||60)/scale)-50;
+const edCam=y=>Math.max(edMinCam(),Math.min(edMaxCam(),y));
+function edRebuild(){const keep=camY;load(E);camY=keep;
+ // 겹친 도형, 자석에 너무 붙은 출발점·깃발은 빨갛게
+ S.bad=new Set();S.badPts=new Set();
+ for(let a=0;a<S.shapes.length;a++)for(let b=a+1;b<S.shapes.length;b++)if(overlap(S.shapes[a],S.shapes[b])){S.bad.add(a);S.bad.add(b)}
+ const near=(x,y)=>S.shapes.some(s=>nearest(x,y,s)[0]<PR+14);
+ if(near(...E.start))S.badPts.add('start');E.flags.forEach((f,i)=>{if(near(...f))S.badPts.add('f'+i)})}
+function edChanged(){saveCustoms();edRebuild();edRender()}
+function itemPos(h){return h.kind==='shape'?[E.shapes[h.i].x,E.shapes[h.i].y]:h.kind==='flag'?E.flags[h.i]:E.start}
+function setPos(h,x,y){x=Math.max(10,Math.min(W-10,x));y=Math.max(30,Math.min(E.h-20,y));
+ if(h.kind==='shape'){E.shapes[h.i].x=Math.round(x);E.shapes[h.i].y=Math.round(y)}else if(h.kind==='flag')E.flags[h.i]=[Math.round(x),Math.round(y)];else E.start=[Math.round(x),Math.round(y)]}
+function edHit(x,y){if(Math.hypot(x-E.start[0],y-E.start[1])<22)return{kind:'start'};
+ for(let i=E.flags.length-1;i>=0;i--)if(Math.hypot(x-E.flags[i][0],y-E.flags[i][1]+4)<22)return{kind:'flag',i};
+ for(let i=S.shapes.length-1;i>=0;i--){const s=S.shapes[i];if(inside(x,y,verts(s))||Math.hypot(x-s.x,y-s.y)<18)return{kind:'shape',i}}
+ return null}
+function edDown(e,x,y){if(ed)return;const wx=x,wy=y+camY,h=edHit(wx,wy);
+ ed={id:e.pointerId,sx:x,sy:y,cam:camY,hit:h,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ if(h){sel=h;const p=itemPos(h);ed.dx=p[0]-wx;ed.dy=p[1]-wy;edRender()}}
+function edMove(e,x,y){if(!ed||e.pointerId!==ed.id)return;if(Math.hypot(x-ed.sx,y-ed.sy)>8)ed.moved=true;if(!ed.moved)return;
+ if(ed.hit){const topY=(edTop.offsetHeight||60)/scale,botY=VH-(edBot.offsetHeight||140)/scale;
+  if(y<topY+30)camY=edCam(camY-8);else if(y>botY-30)camY=edCam(camY+8);
+  setPos(ed.hit,x+ed.dx,y+camY+ed.dy);edRebuild()}
+ else camY=edCam(ed.cam-(y-ed.sy))}
+function edUp(e,x,y){if(!ed||e.pointerId!==ed.id)return;const d=ed;ed=null;
+ if(d.hit){if(d.moved)edChanged();return}
+ if(d.moved)return;
+ const wx=Math.round(x),wy=Math.round(y+camY);if(wy<20||wy>E.h-10||wx<0||wx>W){sel=null;edRender();return}
+ if(tool==='start'){E.start=[wx,wy];sel={kind:'start'}}
+ else if(tool==='flag'){E.flags.push([wx,wy]);sel={kind:'flag',i:E.flags.length-1}}
+ else if(typeof tool==='number'){E.shapes.push({n:tool,x:wx,y:wy,r:38,a:DEFA[tool],lock:1});sel={kind:'shape',i:E.shapes.length-1};beep(520,.06)}
+ else{sel=null;edRender();return}
+ edChanged()}
+function polySvg(n){const c=COL[n],a0=DEFA[n]*PI/180,pts=[...Array(n)].map((_,i)=>{const a=a0+i*TAU/n;return`${(13+10*Math.cos(a)).toFixed(1)},${(13+10*Math.sin(a)).toFixed(1)}`}).join(' ');
+ return`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><polygon points="${pts}" fill="${c}55" stroke="${c}" stroke-width="3" stroke-linejoin="round"/></svg>`}
+function edRender(){
+ $('edName').textContent=E.name+' ✎';
+ $('pal').innerHTML=[3,4,5,6,8].map(n=>canN(n)?`<button data-t="${n}" class="${tool===n?'on':''}" aria-label="${SNAME[n]} 놓기">${polySvg(n)}</button>`
+   :`<button disabled aria-label="${SNAME[n]} 잠김">${polySvg(n)}<small>🔒${needOf(n)}</small></button>`).join('')
+  +`<button data-t="flag" class="${tool==='flag'?'on':''}">🚩<small>깃발</small></button><button data-t="start" class="${tool==='start'?'on':''}">●<small>출발</small></button>`;
+ let t='';
+ if(sel&&sel.kind==='shape'){const s=E.shapes[sel.i];
+  t=`<button id="tRot">↻ 돌리기</button>`+
+   (canSpin()?`<button id="tLock">${s.lock?'✕ 고정':'◌ 회전'}</button>`:`<button disabled>🔒회전 <small>10</small></button>`)+
+   (canSize()?`<button id="tSize">크기 ${s.r<34?'작게':s.r>42?'크게':'보통'}</button>`:`<button disabled>🔒크기 <small>15</small></button>`)+
+   `<button id="tDel">🗑 빼기</button>`}
+ else if(sel&&sel.kind==='flag')t=`<span class="tip">깃발: 끌어서 옮겨요</span><button id="tDel">🗑 빼기</button>`;
+ else if(sel&&sel.kind==='start')t=`<span class="tip">출발점: 끌어서 옮겨요</span>`;
+ else t=`<span class="tip">위에서 고르고 판을 눌러 놓아요</span><button id="tLen">판 길이 ${{1000:'짧게',1600:'보통',2200:'길게',2800:'아주 길게'}[E.h]||E.h}</button>`;
+ $('tools').innerHTML=t;
+ $('pal').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const v=b.dataset.t;tool=isNaN(+v)?v:+v;sel=null;edRender()});
+ const S_=()=>E.shapes[sel.i];
+ on('tRot',()=>{S_().a=(S_().a+15)%360;edChanged()});
+ on('tLock',()=>{S_().lock=S_().lock?0:1;edChanged()});
+ on('tSize',()=>{const r=S_().r;S_().r=r<34?38:r>42?28:48;edChanged()});
+ on('tDel',()=>{if(sel.kind==='shape')E.shapes.splice(sel.i,1);else E.flags.splice(sel.i,1);sel=null;edChanged()});
+ on('tLen',()=>{const L=[1000,1600,2200,2800],nh=L[(L.indexOf(E.h)+1)%L.length],d=nh-E.h;E.h=nh;
+  // 아래(출발 쪽)를 기준으로 늘이거나 줄여요
+  const mv=p=>[p[0],Math.max(40,p[1]+d)];E.start=mv(E.start);E.flags=E.flags.map(mv);E.shapes.forEach(s=>{s.y=Math.max(40,s.y+d)});
+  camY=edCam(camY+d);edChanged()})}
+on('edExit',()=>{saveCustoms();myBoards()});
+on('edName',()=>{const n=prompt('판 이름',E.name);if(n&&n.trim()){E.name=n.trim().slice(0,16);edChanged()}});
+on('edPlay',()=>{if(S.bad.size||S.badPts.size){show(`<h1>잠깐!</h1><p>빨간 표시가 있어요. 도형이 겹쳤거나, 출발점·깃발이 자석에 너무 붙어 있어요.</p><button class="sec" id="fix">고치기</button><button id="anyway">그래도 해보기</button>`);
+  on('fix',()=>{ov.classList.add('hide')});on('anyway',()=>startLevel(E));return}
+ startLevel(E)});
+
 // 다른 앱으로 나갔다 오면 멈추고 "계속하기"
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${NUM(lvl)} ${LEVELS[lvl].name}</p><button id="go">계속하기</button>`);document.getElementById('go').onclick=hide}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${esc(title())}</p><button id="go">계속하기</button>`);on('go',hide)}});
 
 /* ---------- 루프 ---------- */
 let last=performance.now();
-function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(!paused)update(dt);draw();requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();requestAnimationFrame(loop)}
 load(0);intro();requestAnimationFrame(loop);
-window.__game={get S(){return S},LEVELS,load,update,joy,hide,nearest,overlap,pullAt,verts,PR,JOY,DOOR,W};
+window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,verts,PR,JOY,DOOR,W};
 }
 </script>
 </body>
