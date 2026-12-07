@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>자석 미로 탈출</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 아이와 아빠가 현관문 앞에서 하던 놀이, 장난감처럼 밝고 단단하게
+   IDEA: 위로 길게 이어진 현관 철문 자석판
+   PICTURE: 세로 화면 전체가 철판. 누른 자리에 투명 조이스틱
+   COLOUR and TYPE: 남색 케이스, 은색 철판, 빨강·파랑·노랑·초록 자석 도형 / Jua
+   LAYOUT: 상단 HUD 한 줄, 판은 화면 전체, 오른쪽 얇은 진행 막대. 카드 오버레이 */
+:root{color-scheme:dark;--bg:#1b2140;--ink:#fff8ec}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:Jua,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,15,32,.62);padding:16px}
+#ov.hide{display:none}
+.card{background:#fff8ec;color:#26243a;border-radius:22px;padding:22px 20px 20px;width:min(100%,340px);max-height:100%;overflow:auto;text-align:center;box-shadow:0 7px 0 #c8b391}
+.card h1{font-size:28px;line-height:1.1;margin:0 0 8px;font-weight:400}
+.card h2{font-size:17px;font-weight:400;margin:14px 0 4px;color:#6b6250;text-align:left}
+.card p{font-size:16px;line-height:1.5;margin:6px 0}
+.card .how{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:left;font-size:15px;margin:12px 0}
+.card .how b{font-weight:400;color:#e0552f}
+.card button{font:inherit;font-size:19px;border:0;border-radius:14px;padding:12px 20px;min-height:48px;margin:8px 4px 0;background:#ff7a3d;color:#fff;box-shadow:0 4px 0 #b9521f;cursor:pointer}
+.card button.sec{background:#4f7ee8;box-shadow:0 4px 0 #2f56ad}
+.card button:focus-visible{outline:3px solid #26243a;outline-offset:2px}
+.stars{font-size:40px;letter-spacing:6px;color:#ffc531;margin:4px 0}
+.stars .off{color:#d8cdb8}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lv button{margin:0;padding:10px 4px;font-size:16px;line-height:1.2}
+.lv small{display:block;font-size:13px;color:#fff3c4}
+.note{font-size:13px;color:#8a8170}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="자석 미로 게임 화면"></canvas>
+<div id="ov"><div class="card" id="card"></div></div>
+
+<script>
+{
+const W=360,HUD=52,PR=9,RANGE=70,K=90000,MAXF=300,TK=0.0017;
+const JOY=170,JR=55,DOOR=[140,220];        // 조이스틱 최고 속도(px/초), 조이스틱 반지름, 출구 x 범위
+const PI=Math.PI,TAU=PI*2;
+const COL={3:'#ff5a5a',4:'#4a86ff',5:'#ffc22e',6:'#35c278'};
+const DEFA={3:-90,4:45,5:-90,6:0};          // 기본 각도: 세모 위로 뾰족, 네모 정사각형, 오각 위로 뾰족, 육각 옆으로 뾰족
+
+/* ---------- 판 만들기 도우미 ----------
+   P = 고정 도형, R = 회전 도형, gate = 벽에서 벽까지 고정 도형을 채우고 gx 자리에 폭 gw 틈을 남김 */
+function hwOf(n,r,a){let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(Math.cos(a*PI/180+i*TAU/n)));return m*r}
+function P(n,x,y,r=38,a=DEFA[n]){return{n,x,y,r,a,lock:1}}
+function R(n,x,y,r=40,a=DEFA[n]){return{n,x,y,r,a,lock:0}}
+function gate(y,gx,gw,ns=[4,6],r=38){const o=[];let k=0,e=gx-gw/2;
+ while(e>12){const n=ns[k++%ns.length],h=hwOf(n,r,DEFA[n]);o.push(P(n,e-h,y,r));e-=2*h+8}
+ k=1;e=gx+gw/2;
+ while(e<W-12){const n=ns[k++%ns.length],h=hwOf(n,r,DEFA[n]);o.push(P(n,e+h,y,r));e+=2*h+8}
+ return o}
+function forest(y0,rows,step,spin){const o=[];const ns=[3,4,5,6];let k=0;
+ for(let j=0;j<rows;j++){const y=y0-j*step,xs=j%2?[0,180,360]:[90,270];
+  for(const x of xs){const n=ns[k++%4],edge=x===0||x===360;o.push(spin&&!edge?R(n,x,y,34):P(n,x,y,34))}}
+ return o}
+
+/* 판 데이터: h = 판 높이(아래가 시작, 맨 위 가운데가 출구). 나중에 levels.json으로 뺄 수 있게 숫자만 */
+const LEVELS=[
+ {w:1,name:'자석이랑 인사해요',h:1100,start:[180,1050],flags:[[180,440]],
+  tip:'화면 아무 데나 누르고 끌면 쇠구슬이 움직여요. 도형에 붙지 않게 위로 올라가요.',
+  shapes:[...gate(820,180,140,[4,6]),...gate(560,100,130,[3,4]),...gate(320,260,130,[6,5]),P(5,180,140,32)]},
+ {w:1,name:'지그재그',h:1500,start:[180,1450],flags:[[180,895],[180,435]],
+  tip:'틈이 왼쪽, 오른쪽으로 번갈아 있어요. 깃발에 닿으면 거기서 다시 시작해요.',
+  shapes:[...gate(1240,90,120,[4,6]),...gate(1010,270,120,[6,4]),...gate(780,90,120,[3,5]),...gate(550,270,120,[5,3]),...gate(320,180,110,[4,6])]},
+ {w:1,name:'자석 숲',h:1800,start:[180,1750],flags:[[90,1110],[270,510]],
+  tip:'도형 사이로 요리조리 빠져나가요.',
+  shapes:forest(1560,10,150,false)},
+ {w:1,name:'좁은 길',h:2100,start:[180,2050],flags:[[260,1150],[180,670]],
+  tip:'틈이 조금 좁아졌어요. 천천히 가운데로 지나가요.',
+  shapes:[...gate(1820,180,100,[6,4]),...gate(1600,80,100,[3,4]),P(6,250,1460,30),...gate(1300,280,100,[5,6]),P(3,130,1150,32),
+          ...gate(1000,180,95,[4,5]),...gate(780,90,95,[6,3]),...gate(560,270,95,[4,6]),P(5,180,410,30),...gate(260,180,95,[3,6])]},
+ {w:2,name:'빙글빙글 문',h:1300,start:[180,1250],flags:[[180,870],[180,570]],
+  tip:'가운데 흰 점 도형은 쇠구슬을 당기면서 빙글 돌아요. 돌려서 틈을 넓혀 보세요.',
+  shapes:[P(6,20,1020,40),R(4,180,1020,40,0),P(6,340,1020,40),
+          P(5,25,720,38),R(3,180,720,44,90),P(5,335,720,38),
+          P(4,30,420,40),R(4,180,420,46,0),P(4,330,420,40)]},
+ {w:2,name:'풍차 길',h:1600,start:[180,1550],flags:[[180,900],[180,620]],
+  tip:'세모가 빙글빙글. 돌아가는 방향을 보고 지나가요.',
+  shapes:[R(3,110,1300,40),R(3,250,1300,40),
+          P(5,30,1030,38),R(3,180,1030,50,0),P(5,330,1030,38),
+          R(4,90,760,42,0),P(6,180,760,30),R(4,270,760,42,0),
+          ...gate(480,180,100,[4,6]),
+          P(6,30,250,40),R(4,180,250,44,0),P(6,330,250,40)]},
+ {w:2,name:'돌고 도는 숲',h:1900,start:[180,1850],flags:[[90,1180],[270,540]],
+  tip:'숲의 도형들이 돌아요. 돌고 나면 길이 바뀌어요.',
+  shapes:forest(1660,10,160,true)},
+ {w:2,name:'큰 문',h:2300,start:[180,2250],flags:[[180,1450],[180,1010],[180,570]],
+  tip:'지금까지 나온 길이 다 모였어요. 깃발을 하나씩 찾아가요.',
+  shapes:[...gate(2020,180,110,[4,6]),
+          P(6,30,1800,40),R(4,180,1800,44,0),P(6,330,1800,40),
+          ...gate(1560,90,110,[3,5]),...gate(1340,270,110,[5,3]),
+          R(3,110,1120,40),R(3,250,1120,40),
+          P(5,25,900,38),R(3,180,900,50,0),P(5,335,900,38),
+          ...gate(680,180,100,[6,4]),
+          R(4,90,470,42,0),P(6,180,470,30),R(4,270,470,42,0),
+          P(4,30,240,40),R(4,180,240,46,0),P(4,330,240,40)]}
+];
+const NUM=i=>{const L=LEVELS[i];return `${L.w}-${LEVELS.slice(0,i+1).filter(o=>o.w===L.w).length}`};
+
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const ov=document.getElementById('ov'),card=document.getElementById('card');
+let scale=1,ox=0,VH=640,dpr=1,lvl=0,S=null,paused=true,camY=0;
+let best=[];
+try{best=JSON.parse(localStorage.getItem('mm_best'))||[]}catch(e){}
+
+function resize(){dpr=window.devicePixelRatio||1;const vw=innerWidth,vh=innerHeight;cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+ scale=Math.min(vw/W,vh/480);ox=(vw-W*scale)/2;VH=vh/scale}
+addEventListener('resize',resize);resize();
+
+/* ---------- 도형 수학 ---------- */
+function verts(s){const v=[];for(let i=0;i<s.n;i++){const a=s.ang+i*TAU/s.n;v.push([s.x+s.r*Math.cos(a),s.y+s.r*Math.sin(a)])}return v}
+function mags(s){const v=verts(s),m=[];for(let i=0;i<s.n;i++){const a=v[i],b=v[(i+1)%s.n];m.push([(a[0]+b[0])/2,(a[1]+b[1])/2])}return m}
+function inside(px,py,v){let sg=0;for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length];const c=(b[0]-a[0])*(py-a[1])-(b[1]-a[1])*(px-a[0]);if(c!==0){if(sg&&Math.sign(c)!==sg)return false;sg=Math.sign(c)}}return true}
+function segPt(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];let t=((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy);t=Math.max(0,Math.min(1,t));return[a[0]+dx*t,a[1]+dy*t]}
+function nearest(px,py,s){const v=verts(s);let bd=1e9,bp=null;for(let i=0;i<v.length;i++){const q=segPt(px,py,v[i],v[(i+1)%v.length]);const d=Math.hypot(px-q[0],py-q[1]);if(d<bd){bd=d;bp=q}}if(inside(px,py,v))bd=0;return[bd,bp]}
+function overlap(a,b){if(Math.hypot(a.x-b.x,a.y-b.y)>a.r+b.r)return false;const va=verts(a),vb=verts(b);for(const p of va)if(inside(p[0],p[1],vb))return true;for(const p of vb)if(inside(p[0],p[1],va))return true;return Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*0.55}
+function outOfBoard(s){return verts(s).some(p=>p[0]<2||p[0]>W-2||p[1]<2||p[1]>S.h-2)}
+// 한 점에서 받는 당기는 힘 (자동 테스트도 이 함수를 씀)
+function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
+ for(const s of S.shapes){if(Math.abs(s.y-y)>s.r+RANGE)continue;
+  for(const m of mags(s)){const dx=m[0]-x,dy=m[1]-y,d=Math.hypot(dx,dy);if(d>=RANGE)continue;
+   const f=K/Math.max(d,14)**2*(1-d/RANGE);fx+=dx/d*f;fy+=dy/d*f;if(f>sf){sf=f;strong=m}
+   if(spin&&!s.lock){const rx=m[0]-s.x,ry=m[1]-s.y,Fx=-dx/d*f,Fy=-dy/d*f;s.w+=(rx*Fy-ry*Fx)*TK*spin}}}
+ const fl=Math.hypot(fx,fy);if(fl>MAXF){fx*=MAXF/fl;fy*=MAXF/fl}
+ return{fx,fy,strong:sf>25?strong:null}}
+
+/* ---------- 상태 ---------- */
+function load(i){lvl=i;const L=LEVELS[i];
+ S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,ang:s.a*PI/180,w:0,lock:!!s.lock})),
+    flags:L.flags.map(f=>({x:f[0],y:f[1],on:false})),
+    p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
+    caught:null,inv:0,count:0,time:0,won:false,pull:[0,0],strong:null,t:0,look:[0,-1],moved:false};
+ camY=camTarget()}
+function camTarget(){return Math.max(-70,Math.min(S.h-VH+30,S.p.y-VH*0.36))}
+
+/* ---------- 입력: 투명 조이스틱 (누른 자리에 생김) ---------- */
+const joy={id:null,bx:0,by:0,kx:0,ky:0,vx:0,vy:0};
+const keys={};
+function toS(e){return[(e.clientX-ox)/scale,e.clientY/scale]}   // 화면 논리 좌표
+const BTN={menu:[8,10,40,32],restart:[W-48,10,40,32]};
+function hit(b,x,y){return x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3]}
+function joySet(x,y){let dx=x-joy.bx,dy=y-joy.by;const l=Math.hypot(dx,dy);if(l>JR){dx*=JR/l;dy*=JR/l}joy.kx=dx;joy.ky=dy;
+ const m=Math.min(1,l/JR);if(m<0.12){joy.vx=joy.vy=0}else{const k=(m-0.12)/0.88/(l||1);joy.vx=(x-joy.bx)*k;joy.vy=(y-joy.by)*k;const vl=Math.hypot(joy.vx,joy.vy);if(vl>1){joy.vx/=vl;joy.vy/=vl}}}
+cv.addEventListener('pointerdown',e=>{initAudio();if(paused)return;const[x,y]=toS(e);
+ if(hit(BTN.menu,x,y)){menu();return}if(hit(BTN.restart,x,y)){load(lvl);return}
+ if(joy.id===null){joy.id=e.pointerId;joy.bx=x;joy.by=y;joySet(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;const[x,y]=toS(e);joySet(x,y)});
+const up=e=>{if(e.pointerId===joy.id){joy.id=null;joy.vx=joy.vy=0}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+
+/* ---------- 소리 ---------- */
+let ac=null;function initAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
+function beep(f,d,type='sine',v=.12){if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(v,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+
+/* ---------- 업데이트 ---------- */
+function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];beep(180,.25,'square',.1);setTimeout(()=>beep(120,.3,'square',.08),90);try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
+function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const[d,q]=nearest(S.p.x,S.p.y,s);if(d<PR+3.5){catchBy(s,q);return true}}return false}
+function update(dt){
+ S.t+=dt;camY+=(camTarget()-camY)*(1-Math.exp(-6*dt));if(S.won)return;S.time+=dt;
+ if(S.caught){S.caught.t-=dt;if(S.caught.t<=0){S.p.x=S.cp.x;S.p.y=S.cp.y;S.caught=null;S.inv=1.3;S.shapes.forEach(s=>s.w=0)}return}
+ if(S.inv>0)S.inv-=dt;
+ const kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),ky=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ let vx=joy.vx+kx,vy=joy.vy+ky;const vl=Math.hypot(vx,vy);if(vl>1){vx/=vl;vy/=vl}
+ const mx=vx*JOY*dt,my=vy*JOY*dt;
+ if(mx||my){const l=Math.hypot(mx,my);S.look=[mx/l,my/l];S.moved=true}
+ // 자석이 쇠구슬을 끌어당기고, 그 반작용으로 도형이 돈다
+ let fx=0,fy=0;S.strong=null;
+ if(S.inv<=0){const r=pullAt(S.p.x,S.p.y,dt);fx=r.fx;fy=r.fy;S.strong=r.strong}
+ S.pull=[fx,fy];
+ // 도형 회전 (다른 도형·판 가장자리에 부딪히면 튕김)
+ for(const s of S.shapes){if(s.lock)continue;s.w*=Math.exp(-2.5*dt);s.w=Math.max(-4,Math.min(4,s.w));if(Math.abs(s.w)<1e-3)continue;
+  const old=s.ang;s.ang+=s.w*dt;if(outOfBoard(s)||S.shapes.some(o=>o!==s&&overlap(s,o))){s.ang=old;s.w*=-.3}}
+ if(checkCatch())return;
+ // 쇠구슬 이동 (빠르게 움직여도 도형을 뚫지 않게 잘게 나눠서)
+ const tx=mx+fx*dt,ty=my+fy*dt,n=Math.max(1,Math.ceil(Math.hypot(tx,ty)/3));
+ for(let i=0;i<n;i++){const py=S.p.y;S.p.x+=tx/n;S.p.y+=ty/n;clamp(py);if(checkCatch())return;if(S.p.y<-PR){win();return}}
+ for(const f of S.flags)if(!f.on&&Math.hypot(f.x-S.p.x,f.y-S.p.y)<22){f.on=true;S.cp={x:f.x,y:f.y};beep(660,.12);setTimeout(()=>beep(880,.15),110)}
+}
+function clamp(prevY){const p=S.p;p.x=Math.max(PR,Math.min(W-PR,p.x));p.y=Math.min(S.h-PR,p.y);
+ if(p.y<PR){const inDoor=p.x>DOOR[0]+PR-2&&p.x<DOOR[1]-PR+2;if(prevY<PR)p.x=Math.max(DOOR[0]+PR,Math.min(DOOR[1]-PR,p.x));else if(!inDoor)p.y=PR}}
+
+/* ---------- 그리기 ---------- */
+function rr(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function draw(){
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#1b2140';g.fillRect(0,0,cv.width,cv.height);
+ g.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,0);
+ g.save();g.beginPath();g.rect(0,0,W,VH);g.clip();
+ board();progress();joyDraw();hint();
+ g.restore();hud();
+}
+function board(){
+ g.save();g.translate(0,-camY);
+ const y0=Math.max(0,camY),y1=Math.min(S.h,camY+VH);
+ // 철판 현관문
+ const gr=g.createLinearGradient(0,y0,W,y0+VH);gr.addColorStop(0,'#eef1f6');gr.addColorStop(.5,'#d9dee8');gr.addColorStop(1,'#c9d0dd');
+ rr(0,0,W,S.h,12);g.fillStyle=gr;g.fill();
+ g.save();g.beginPath();g.rect(0,y0,W,y1-y0);g.clip();g.strokeStyle='rgba(120,130,150,.18)';g.lineWidth=1;
+ for(let c=Math.floor((-y1)/14)*14;c<W-y0;c+=14){g.beginPath();g.moveTo(c+y0,y0);g.lineTo(c+y1,y1);g.stroke()}g.restore();
+ // 출구
+ g.fillStyle='#1b2140';g.fillRect(DOOR[0],-6,DOOR[1]-DOOR[0],12);
+ g.fillStyle='#35c278';rr(DOOR[0]+4,-3,DOOR[1]-DOOR[0]-8,6,3);g.fill();
+ g.fillStyle='#2a8f58';g.font='15px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('출구 ▲',W/2,20);
+ g.fillStyle='rgba(255,248,236,.75)';g.fillText('여기로 나가요!',W/2,-30);
+ // 시작 표시
+ const L=LEVELS[lvl];g.strokeStyle='rgba(60,70,100,.35)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(L.start[0],L.start[1],16,0,TAU);g.stroke();g.setLineDash([]);
+ // 깃발
+ for(const f of S.flags){if(f.y<y0-30||f.y>y1+30)continue;g.strokeStyle='#4b4f63';g.lineWidth=2;g.beginPath();g.moveTo(f.x-4,f.y+10);g.lineTo(f.x-4,f.y-12);g.stroke();
+  g.fillStyle=f.on?'#ff7a3d':'#a7aec0';g.beginPath();g.moveTo(f.x-4,f.y-12);g.lineTo(f.x+10,f.y-7);g.lineTo(f.x-4,f.y-2);g.fill()}
+ const vis=S.shapes.filter(s=>s.y+s.r>y0-10&&s.y-s.r<y1+10);
+ // 자력 표시
+ if(!S.caught&&S.inv<=0)for(const s of vis)for(const m of mags(s)){const d=Math.hypot(m[0]-S.p.x,m[1]-S.p.y);if(d<RANGE*1.25){const k=Math.max(0,1-d/(RANGE*1.25));
+  g.fillStyle=`rgba(255,90,60,${k*.35})`;g.beginPath();g.arc(m[0],m[1],6+k*12,0,TAU);g.fill()}}
+ for(const s of vis)shape(s);
+ if(S.strong&&!S.caught){g.strokeStyle='rgba(230,70,50,.7)';g.lineWidth=2;g.setLineDash([3,4]);g.beginPath();g.moveTo(S.p.x,S.p.y);g.lineTo(S.strong[0],S.strong[1]);g.stroke();g.setLineDash([])}
+ ball();
+ g.restore();
+}
+function shape(s){const v=verts(s),c=COL[s.n];
+ g.save();g.translate(3,4);g.beginPath();v.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.lineJoin='round';g.lineWidth=8;g.strokeStyle='rgba(30,35,60,.22)';g.stroke();g.restore();
+ g.beginPath();v.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
+ g.fillStyle=c+'44';g.fill();g.lineJoin='round';g.lineWidth=8;g.strokeStyle=c;g.stroke();
+ g.lineWidth=2;g.strokeStyle='rgba(255,255,255,.55)';g.stroke();
+ for(const m of mags(s)){g.fillStyle='#3a3f55';g.beginPath();g.arc(m[0],m[1],3.2,0,TAU);g.fill()}
+ if(s.lock){g.fillStyle='#7d8496';g.beginPath();g.arc(s.x,s.y,6,0,TAU);g.fill();g.strokeStyle='#e9ecf2';g.lineWidth=1.6;g.beginPath();g.moveTo(s.x-3,s.y-3);g.lineTo(s.x+3,s.y+3);g.moveTo(s.x+3,s.y-3);g.lineTo(s.x-3,s.y+3);g.stroke()}
+ else{g.fillStyle='#fff';g.beginPath();g.arc(s.x,s.y,5,0,TAU);g.fill();g.strokeStyle=c;g.lineWidth=2.5;g.beginPath();g.arc(s.x,s.y,9,-PI*.8+s.ang,PI*.3+s.ang);g.stroke()}
+}
+function ball(){const p=S.p;if(S.inv>0&&Math.floor(S.t*10)%2)return;
+ let jx=0,jy=0;const pl=Math.hypot(...S.pull);if(pl>120&&!S.caught){jx=(Math.random()-.5)*1.6;jy=(Math.random()-.5)*1.6}
+ const x=p.x+jx,y=p.y+jy;
+ g.fillStyle='rgba(20,25,45,.25)';g.beginPath();g.ellipse(x+2,y+4,PR,PR*.7,0,0,TAU);g.fill();
+ const gr=g.createRadialGradient(x-3,y-4,1,x,y,PR+2);gr.addColorStop(0,'#ffffff');gr.addColorStop(.45,'#b9c0cc');gr.addColorStop(1,'#5d6578');
+ g.fillStyle=gr;g.beginPath();g.arc(x,y,PR,0,TAU);g.fill();
+ const lk=pl>30?[S.pull[0]/pl,S.pull[1]/pl]:S.look;
+ if(S.caught){g.strokeStyle='#26243a';g.lineWidth=1.5;for(const sx of[-3.2,3.2]){g.beginPath();g.moveTo(x+sx-1.6,y-2.6);g.lineTo(x+sx+1.6,y-.4);g.moveTo(x+sx+1.6,y-2.6);g.lineTo(x+sx-1.6,y-.4);g.stroke()}
+  g.fillStyle='#ff7a3d';g.font='16px Jua, sans-serif';g.textAlign='center';g.fillText('철컥!',x,y-20)}
+ else{for(const sx of[-3.2,3.2]){g.fillStyle='#fff';g.beginPath();g.arc(x+sx,y-1.5,2.4,0,TAU);g.fill();g.fillStyle='#26243a';g.beginPath();g.arc(x+sx+lk[0]*1.1,y-1.5+lk[1]*1.1,1.3,0,TAU);g.fill()}
+  if(pl>120){g.fillStyle='#7fc8ff';g.beginPath();g.ellipse(x+PR-1,y-PR+1,1.6,2.4,0,0,TAU);g.fill()}}
+}
+function progress(){ // 오른쪽 얇은 진행 막대: 위가 출구
+ const x=W-9,t=HUD+14,b=VH-24,h=b-t,Y=y=>t+h*Math.max(0,Math.min(1,y/S.h));
+ rr(x-3,t,6,h,3);g.fillStyle='rgba(27,33,64,.28)';g.fill();
+ rr(x-3,Y(S.p.y),6,b-Y(S.p.y),3);g.fillStyle='rgba(255,122,61,.75)';g.fill();
+ for(const f of S.flags){g.fillStyle=f.on?'#ff7a3d':'#fff8ec';g.strokeStyle='#4b4f63';g.lineWidth=1;g.beginPath();g.arc(x,Y(f.y),3.5,0,TAU);g.fill();g.stroke()}
+ g.fillStyle='#35c278';g.beginPath();g.arc(x,t,4.5,0,TAU);g.fill();
+ g.fillStyle='#fff';g.strokeStyle='#5d6578';g.beginPath();g.arc(x,Y(S.p.y),5,0,TAU);g.fill();g.stroke();
+}
+function joyDraw(){if(joy.id===null)return;
+ g.fillStyle='rgba(255,255,255,.16)';g.strokeStyle='rgba(27,33,64,.35)';g.lineWidth=2;g.beginPath();g.arc(joy.bx,joy.by,JR,0,TAU);g.fill();g.stroke();
+ g.fillStyle='rgba(255,255,255,.45)';g.beginPath();g.arc(joy.bx+joy.kx,joy.by+joy.ky,22,0,TAU);g.fill();g.stroke()}
+function hint(){if(S.moved||paused)return;const a=.55+.25*Math.sin(S.t*4);
+ g.fillStyle=`rgba(27,33,64,${a})`;g.font='17px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';
+ g.fillText('화면 아무 데나 누르고 끌어 보세요',W/2,S.p.y-camY-48)}
+function hud(){
+ const gr=g.createLinearGradient(0,0,0,HUD);gr.addColorStop(0,'rgba(27,33,64,.95)');gr.addColorStop(1,'rgba(27,33,64,.75)');
+ g.fillStyle=gr;g.fillRect(-ox/scale,0,W+2*ox/scale,HUD);
+ g.fillStyle='#fff8ec';g.font='19px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';
+ g.fillText(`${NUM(lvl)} ${LEVELS[lvl].name}`,W/2,20);
+ g.font='13px Jua, sans-serif';g.fillStyle='rgba(255,248,236,.7)';g.fillText(`철컥 ${S.count}번`,W/2,40);
+ for(const[k,b]of Object.entries(BTN)){rr(...b,10);g.fillStyle='#2c3460';g.fill();g.fillStyle='#fff8ec';g.font='18px Jua, sans-serif';g.fillText(k==='menu'?'☰':'↺',b[0]+b[2]/2,b[1]+b[3]/2+1)}
+}
+
+/* ---------- 화면 흐름 ---------- */
+let onResume=null;
+function show(html){card.innerHTML=html;ov.classList.remove('hide');paused=true;joy.id=null;joy.vx=joy.vy=0}
+function hide(){ov.classList.add('hide');paused=false;last=performance.now()}
+function starsOf(c){return c===0?3:c<=2?2:1}
+function starHtml(n){return [0,1,2].map(i=>i<n?'★':'<span class="off">★</span>').join('')}
+function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위의 도형들이 쇠구슬을 끌어당겨요. 붙지 않게 피해서 맨 위 출구로 나가요!</p>
+ <div class="how"><b>움직이기</b><span>화면 아무 데나 누르고 끌면 조이스틱이 생겨요. 끄는 쪽으로 계속 굴러가요.</span><b>자석</b><span>도형 가장자리의 점이 자석이에요. 가까울수록 세게 당겨요.</span><b>회전</b><span>가운데 흰 점 도형은 끌어당기는 힘에 빙글 돌아요. 길을 바꿀 수 있어요.</span><b>철컥</b><span>붙어도 괜찮아요. 시작점이나 깃발에서 다시 해요.</span></div>
+ <button id="go">시작하기</button><p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
+ document.getElementById('go').onclick=()=>{initAudio();startLevel(0)}}
+function startLevel(i){load(i);show(`<h1>${NUM(i)} ${LEVELS[i].name}</h1><p>${LEVELS[i].tip}</p><button id="go">출발!</button>`);document.getElementById('go').onclick=hide}
+function win(){S.won=true;const st=starsOf(S.count);best[lvl]=Math.max(best[lvl]||0,st);try{localStorage.setItem('mm_best',JSON.stringify(best))}catch(e){}
+ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*110));
+ const lastLv=lvl===LEVELS.length-1;
+ show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
+ <button class="sec" id="re">다시</button><button id="nx">${lastLv?'판 고르기':'다음 판'}</button>`);
+ document.getElementById('re').onclick=()=>startLevel(lvl);
+ document.getElementById('nx').onclick=()=>lastLv?menu():startLevel(lvl+1)}
+function menu(){const ws=[...new Set(LEVELS.map(L=>L.w))];
+ const names={1:'월드 1 · 피해서 지나가기',2:'월드 2 · 돌려서 길 열기'};
+ show(`<h1>판 고르기</h1>${ws.map(w=>`<h2>${names[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':`<button data-i="${i}">${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):'아직'}</small></button>`).join('')}</div>`).join('')}
+ ${S&&!S.won?'<button class="sec" id="back">계속하기</button>':''}<button class="sec" id="help">규칙 보기</button>`);
+ card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));document.getElementById('help').onclick=intro;
+ const bk=document.getElementById('back');if(bk)bk.onclick=hide}
+// 다른 앱으로 나갔다 오면 멈추고 "계속하기"
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${NUM(lvl)} ${LEVELS[lvl].name}</p><button id="go">계속하기</button>`);document.getElementById('go').onclick=hide}});
+
+/* ---------- 루프 ---------- */
+let last=performance.now();
+function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(!paused)update(dt);draw();requestAnimationFrame(loop)}
+load(0);intro();requestAnimationFrame(loop);
+window.__game={get S(){return S},LEVELS,load,update,joy,hide,nearest,overlap,pullAt,verts,PR,JOY,DOOR,W};
+}
+</script>
+</body>
+</html>
