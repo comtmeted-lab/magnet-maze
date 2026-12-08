@@ -17,6 +17,15 @@ flowchart TD
     I --> J[현재 상태: index.html v0<br/>Claude Code로 이관]
 ```
 
+## 0-4. 안전장치: CLAUDE.md와 콘솔 검사 (2026-12-08)
+
+게임 코드는 바꾸지 않고, Claude Code 작업용 규칙과 검사만 더했어요. 플레이에는 영향이 없어요.
+
+- **`CLAUDE.md`:** 카카오톡으로 받은 "웹 게임 안전 키트"의 규칙을 이 게임에 맞게 고쳤어요. 요청 없는 리팩토링 금지, 한 번에 기능 하나, **파일 분리·JSON 분리는 승인 후에만**(하면 `tools/test_game.mjs`도 같이 고치기), 완료 전 검사 두 개 직접 실행, 같은 실수 두 번이면 3번 섹션에 한 줄 추가.
+- **완료 전 검사:** `node tools/test_game.mjs`(20판 로직) + `node tests/console-check.mjs`(브라우저 콘솔 오류). 둘 다 지금 통과.
+- **`tests/console-check.mjs`:** 키트의 `smoke.mjs` 중 콘솔 검사만 떼어 낸 것. Playwright 없이 설치된 Chrome(없으면 Edge)을 헤드리스로 띄워 `index.html`을 3초 보고 `console.error`·잡히지 않은 오류·불러오기 실패를 모아요. 첫 실행 오류는 `tests/.console-baseline.json`에 기록(현재 0건), 다음부터 새 오류만 실패(exit 2). **첫 화면만 보고 판 플레이 중 오류는 못 잡아요.**
+- **`README-적용가이드.md`:** 키트 원본 안내문 그대로. 키트의 `tests/smoke.mjs`와 Stop 훅(`.claude/settings.json`)은 **넣지 않았어요**. 자동 검사가 필요하면 Stop 훅 명령을 위 두 검사로 바꿔서 넣으면 돼요.
+
 ## 0-3. 다음 아이디어: 20판 이후 스테이지 (2026-12-07 결정, 아직 구현 안 함)
 
 21판부터는 **바닥에 경사나 구멍이 있는 판**을 만들어 보기로 했어요.
