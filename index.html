@@ -77,6 +77,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 {
 const W=360,HUD=52,PR=9,RANGE=70,K=90000,MAXF=300,TK=0.0017;
 const JOY=170,JR=55,DOOR=[140,220];        // 조이스틱 최고 속도(px/초), 조이스틱 반지름, 출구 x 범위
+const SLOPE=70,HOLE_PULL=30,HOLE_EDGE=14;  // 경사가 미는 힘(px/초, 조이스틱 170보다 약해서 버틸 수 있음) / 구멍 가장자리에서 빨려 드는 약한 힘, 그 띠 두께(px)
+const SDIR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};   // 경사 dir: 미는 쪽
 const PI=Math.PI,TAU=PI*2;
 const COL={3:'#ff5a5a',4:'#4a86ff',5:'#ffc22e',6:'#35c278',8:'#a66bff'};
 const SNAME={3:'세모',4:'네모',5:'오각',6:'육각',8:'팔각'};
@@ -259,6 +261,7 @@ function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
 function load(i){const L=typeof i==='number'?LEVELS[i]:i;lvl=typeof i==='number'?i:-1;cur=L;
  S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,ang:s.a*PI/180,w:0,lock:!!s.lock})),
     flags:L.flags.map(f=>({x:f[0],y:f[1],on:false})),
+    slopes:(L.slopes||[]).map(o=>({...o})),holes:(L.holes||[]).map(o=>({...o})),   // 없으면 빈 칸 (기존 판은 그대로)
     p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
     caught:null,inv:0,count:0,time:0,won:false,pull:[0,0],strong:null,t:0,look:[0,-1],moved:false};
  camY=camTarget()}
@@ -322,7 +325,8 @@ const sfx={
  magnet(){[1047,1319,1568,2093,2637].forEach((f,i)=>tone(f,.25,{type:'sine',v:.07,at:.55+i*.07}));noise(.6,{v:.04,hp:6000,at:.55})},  // 반짝반짝 새 마그넷
  unlock(){[392,523,659,784].forEach((f,i)=>tone(f,.22,{type:'square',v:.04,at:.9+i*.1}))},
  place(){tone(520,.06,{type:'triangle',v:.1});noise(.03,{v:.08,hp:3000})},
- remove(){tone(420,.12,{type:'triangle',v:.08,to:200})}};
+ remove(){tone(420,.12,{type:'triangle',v:.08,to:200})},
+ fall(){tone(700,.35,{type:'triangle',v:.1,to:110})}};                  // 구멍에 쏙
 function setHum(level){if(!hum)return;const t=ac.currentTime,l=Math.min(1,level);
  hum.gn.gain.setTargetAtTime(l*l*.09,t,.05);hum.o.frequency.setTargetAtTime(70+l*90,t,.05);hum.o2.frequency.setTargetAtTime(140+l*180,t,.05)}
 /* 배경 음악: 도-라-파-솔 화음 8마디를 반복하는 밝은 오르골풍 (8분음표 단위로 미리 예약) */
@@ -345,6 +349,14 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 /* ---------- 업데이트 ---------- */
 function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];sfx.clank();try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
 function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const[d,q]=nearest(S.p.x,S.p.y,s);if(d<PR+3.5){catchBy(s,q);return true}}return false}
+// 바닥이 쇠구슬을 미는 힘: 경사 구역(겹치면 더해짐) + 구멍 가장자리 빨려 듦(edge). 경사·구멍 없는 판은 항상 0 (자동 테스트도 씀)
+function floorAt(x,y,edge=true){let fx=0,fy=0;
+ for(const o of S.slopes)if(x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h){const d=SDIR[o.dir]||[0,0];fx+=d[0]*SLOPE;fy+=d[1]*SLOPE}
+ if(edge)for(const o of S.holes){const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy);if(d>0&&d<o.r+HOLE_EDGE){fx+=dx/d*HOLE_PULL;fy+=dy/d*HOLE_PULL}}
+ return{fx,fy}}
+// 구멍: 쇠구슬 가운데가 구멍 안에 들어가면 쏙 빠지고, 철컥처럼 체크포인트로 돌아가요 (철컥 횟수에 같이 셈)
+function checkHole(){if(S.inv>0)return false;for(const o of S.holes)if(Math.hypot(o.x-S.p.x,o.y-S.p.y)<o.r){
+ S.caught={t:.9,x:o.x,y:o.y,s:null,hole:true};S.count++;S.p.x=o.x;S.p.y=o.y;sfx.fall();try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}return true}return false}
 function update(dt){
  S.t+=dt;camY+=(camTarget()-camY)*(1-Math.exp(-6*dt));if(S.won)return;S.time+=dt;
  if(S.caught){S.caught.t-=dt;if(S.caught.t<=0){S.p.x=S.cp.x;S.p.y=S.cp.y;S.caught=null;S.inv=1.3;S.shapes.forEach(s=>s.w=0);sfx.pop()}return}
@@ -361,10 +373,11 @@ function update(dt){
  for(const s of S.shapes){if(s.lock)continue;s.w*=Math.exp(-2.5*dt);s.w=Math.max(-4,Math.min(4,s.w));if(Math.abs(s.w)<1e-3)continue;
   const old=s.ang;s.ang+=s.w*dt;if(outOfBoard(s)||S.shapes.some(o=>o!==s&&overlap(s,o))){s.ang=old;s.w*=-.3}
   else if(Math.floor(old/(PI/6))!==Math.floor(s.ang/(PI/6))&&Math.abs(s.w)>.4)sfx.tick()}
- if(checkCatch())return;
+ if(checkCatch()||checkHole())return;
+ const fl=floorAt(S.p.x,S.p.y,S.inv<=0);   // 경사·구멍 가장자리 힘
  // 쇠구슬 이동 (빠르게 움직여도 도형을 뚫지 않게 잘게 나눠서)
- const tx=mx+fx*dt,ty=my+fy*dt,n=Math.max(1,Math.ceil(Math.hypot(tx,ty)/3));
- for(let i=0;i<n;i++){const py=S.p.y;S.p.x+=tx/n;S.p.y+=ty/n;clamp(py);if(checkCatch())return;if(S.p.y<-PR){win();return}}
+ const tx=mx+(fx+fl.fx)*dt,ty=my+(fy+fl.fy)*dt,n=Math.max(1,Math.ceil(Math.hypot(tx,ty)/3));
+ for(let i=0;i<n;i++){const py=S.p.y;S.p.x+=tx/n;S.p.y+=ty/n;clamp(py);if(checkCatch()||checkHole())return;if(S.p.y<-PR){win();return}}
  for(const f of S.flags)if(!f.on&&Math.hypot(f.x-S.p.x,f.y-S.p.y)<22){f.on=true;S.cp={x:f.x,y:f.y};sfx.flag()}
 }
 function clamp(prevY){const p=S.p;p.x=Math.max(PR,Math.min(W-PR,p.x));p.y=Math.min(S.h-PR,p.y);
@@ -387,6 +400,7 @@ function board(){
  rr(0,0,W,S.h,12);g.fillStyle=gr;g.fill();
  g.save();g.beginPath();g.rect(0,y0,W,y1-y0);g.clip();g.strokeStyle='rgba(120,130,150,.18)';g.lineWidth=1;
  for(let c=Math.floor((-y1)/14)*14;c<W-y0;c+=14){g.beginPath();g.moveTo(c+y0,y0);g.lineTo(c+y1,y1);g.stroke()}g.restore();
+ floorDraw(y0,y1);
  // 출구
  g.fillStyle='#1b2140';g.fillRect(DOOR[0],-6,DOOR[1]-DOOR[0],12);
  g.fillStyle='#35c278';rr(DOOR[0]+4,-3,DOOR[1]-DOOR[0]-8,6,3);g.fill();
@@ -409,6 +423,17 @@ function board(){
  ball();
  g.restore();
 }
+// 경사: 노란 구역에 미는 쪽으로 흘러가는 화살표 줄무늬 / 구멍: 어두운 동그라미, 둘레의 옅은 띠는 빨려 드는 곳
+function floorDraw(y0,y1){
+ for(const o of S.slopes){if(o.y>y1||o.y+o.h<y0)continue;const d=SDIR[o.dir]||[1,0],sp=22,off=(S.t*30)%sp,L=Math.hypot(o.w,o.h)/2+sp;
+  g.save();g.beginPath();g.rect(o.x,o.y,o.w,o.h);g.clip();g.fillStyle='rgba(255,194,46,.2)';g.fill();
+  g.translate(o.x+o.w/2,o.y+o.h/2);g.rotate(Math.atan2(d[1],d[0]));g.strokeStyle='rgba(200,140,20,.5)';g.lineWidth=3;g.lineJoin='round';
+  for(let a=-L+off;a<L;a+=sp)for(let b=-L;b<L;b+=18){g.beginPath();g.moveTo(a-5,b-6);g.lineTo(a+1,b);g.lineTo(a-5,b+6);g.stroke()}
+  g.restore();g.strokeStyle='rgba(200,140,20,.6)';g.lineWidth=1.5;g.setLineDash([5,4]);g.strokeRect(o.x,o.y,o.w,o.h);g.setLineDash([])}
+ for(const o of S.holes){if(o.y+o.r+HOLE_EDGE<y0||o.y-o.r-HOLE_EDGE>y1)continue;
+  g.fillStyle='rgba(40,48,80,.14)';g.beginPath();g.arc(o.x,o.y,o.r+HOLE_EDGE,0,TAU);g.fill();
+  const gr=g.createRadialGradient(o.x,o.y-o.r*.3,o.r*.1,o.x,o.y,o.r);gr.addColorStop(0,'#05070f');gr.addColorStop(1,'#2a3050');
+  g.fillStyle=gr;g.beginPath();g.arc(o.x,o.y,o.r,0,TAU);g.fill();g.strokeStyle='#8a92a8';g.lineWidth=2;g.stroke()}}
 function shape(s){const v=verts(s),c=COL[s.n];
  g.save();g.translate(3,4);g.beginPath();v.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.lineJoin='round';g.lineWidth=8;g.strokeStyle='rgba(30,35,60,.22)';g.stroke();g.restore();
  g.beginPath();v.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
@@ -432,7 +457,7 @@ function ball(){const p=S.p;if(S.inv>0&&Math.floor(S.t*10)%2)return;
   if(S.caught){g.strokeStyle='#26243a';g.lineWidth=1.5;for(const sx of[-3.2,3.2]){g.beginPath();g.moveTo(x+sx-1.6,y-2.6);g.lineTo(x+sx+1.6,y-.4);g.moveTo(x+sx+1.6,y-2.6);g.lineTo(x+sx-1.6,y-.4);g.stroke()}}
   else for(const sx of[-3.2,3.2]){g.fillStyle='#fff';g.beginPath();g.arc(x+sx,y-1.5,2.4,0,TAU);g.fill();g.fillStyle='#26243a';g.beginPath();g.arc(x+sx+lk[0]*1.1,y-1.5+lk[1]*1.1,1.3,0,TAU);g.fill()}
  }
- if(S.caught){g.fillStyle='#ff7a3d';g.font='16px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('철컥!',x,y-20)}
+ if(S.caught){g.fillStyle='#ff7a3d';g.font='16px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(S.caught.hole?'쏙!':'철컥!',x,y-20)}
  else if(pl>120){g.fillStyle='#7fc8ff';g.beginPath();g.ellipse(x+PR,y-PR,1.6,2.4,0,0,TAU);g.fill()}
 }
 function progress(){ // 오른쪽 얇은 진행 막대: 위가 출구
@@ -610,7 +635,7 @@ let last=performance.now();
 function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();
  musicTick();setHum(mode==='play'&&!paused&&S&&!S.caught&&!S.won&&S.inv<=0?Math.hypot(...S.pull)/MAXF:0);requestAnimationFrame(loop)}
 load(0);intro();requestAnimationFrame(loop);
-window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,verts,PR,JOY,DOOR,W};
+window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,floorAt,verts,PR,JOY,DOOR,W};
 }
 </script>
 </body>
