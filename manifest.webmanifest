@@ -1,0 +1,16 @@
+{
+  "name": "자석 미로 탈출",
+  "short_name": "자석 미로",
+  "description": "자석 도형을 피해 쇠구슬을 굴려 맨 위 출구로 나가는 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1b2140",
+  "theme_color": "#1b2140",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
