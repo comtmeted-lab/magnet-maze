@@ -33,7 +33,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .ios{text-align:left;font-size:15px;line-height:1.6;margin:10px 0;padding-left:22px}
 .card{background:#fff8ec;color:#26243a;border-radius:22px;padding:22px 18px 20px;width:min(100%,350px);max-height:100%;overflow:auto;text-align:center;box-shadow:0 7px 0 #c8b391}
 .card h1{font-size:28px;line-height:1.1;margin:0 0 8px;font-weight:400}
-.card h2{font-size:17px;font-weight:400;margin:14px 0 6px;color:#6b6250;text-align:left}
+.card h2{font-size:17px;font-weight:400;margin:9px 0 5px;color:#6b6250;text-align:left}
 .card p{font-size:16px;line-height:1.5;margin:6px 0}
 .card .how{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:left;font-size:15px;margin:12px 0}
 .card .how b{font-weight:400;color:#e0552f}
@@ -48,6 +48,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .lv button{margin:0;padding:8px 2px;font-size:16px;line-height:1.2;min-height:52px}
 .lv small{display:block;font-size:12px;color:#fff3c4}
 .lv button.lock{background:#c9c0ad;box-shadow:0 4px 0 #9c937f}
+/* 판 고르기 아래 작은 메뉴: 3칸 격자 */
+.mb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}.mb button{margin:0;padding:6px 2px;min-height:40px;font-size:13px;line-height:1.25}
 .mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .mg button{margin:0;padding:6px 2px;background:#efe6d3;color:#26243a;box-shadow:0 3px 0 #c8b391;font-size:12px;line-height:1.2}
 .mg button.on{outline:3px solid #ff7a3d}
@@ -59,6 +61,10 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .mag b{font-weight:400;font-size:18px;color:#e0552f}
 .mag p{font-size:15px;text-align:left}
 .unlock{background:#e7f7ee;border-radius:12px;padding:8px;color:#1f7a48}
+.endf{margin:12px auto 8px;width:100%;aspect-ratio:3/4;max-height:58vh;border-radius:14px;overflow:hidden;background:#26243a}
+.endf canvas{position:static;width:100%;height:100%;display:block}
+.endb{height:8px;border-radius:4px;background:#e6dcc8;overflow:hidden;margin:6px 4px}.endb i{display:block;height:100%;width:0;background:#35c278}
+.endm{opacity:0;transition:opacity 1.2s}
 .tiers{text-align:left;font-size:14px;line-height:1.7;margin:6px 0}
 .tiers .no{color:#a39a87}
 .my{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;text-align:left;margin:4px 0}
@@ -194,9 +200,20 @@ function slopeCourse(w,name,tip,sp,toks,sl){const L=course(w,name,tip,sp,toks),r
    벽 쪽에 구멍을 두면 벽에 붙어 피해 가는 길이 막혀요. 깃발 자리(j=2.5,5.5,8.5..)는 피해요 */
 function holeCourse(w,name,tip,sp,toks,sl,hl){const L=slopeCourse(w,name,tip,sp,toks,sl);
  L.holes=hl.map(([j,x,r=26])=>({x,y:L.h-220-j*sp,r}));return L}
+// 스스로 도는 판: 판의 회전 도형(흰 점)을 모두 deg 도/초로 저절로 돌게 해요. 이웃끼리는 반대 방향으로 돌아요
+function AUTO(L,deg){let k=0;for(const s of L.shapes)if(!s.lock)s.sp=k++%2?-deg:deg;return L}
+/* 뱀길 방 (2월드): 아래 벽(y0)과 위 벽(y0-H) 사이를 기둥 두 줄로 나눈 세 칸.
+   왼쪽 칸 아래로 들어와 → 위에서 가운데 칸으로 넘어가 **아래로 내려가고** → 아래에서 오른쪽 칸으로 넘어가 위로 나가요.
+   gw = 위·아래 벽 틈 폭, open = 기둥 끝과 벽 사이 넘어가는 자리 높이, flip = 좌우 뒤집기 */
+function snake(y0,H,gw,flip=false,open=90){const y1=y0-H,X=x=>flip?W-x:x,o=[...wall(y0,[[X(50),gw]],[4]),...wall(y1,[[X(310),gw]],[4])];
+ const col=(x,ya,yb)=>{const n=Math.max(1,Math.round((yb-ya)/48)+1);for(let i=0;i<n;i++)o.push(P(4,X(x),n>1?ya+(yb-ya)*i/(n-1):ya,28))};
+ col(120,y1+27+open+20,y0-55);   // 첫 기둥: 아래 벽에 붙고, 위쪽이 열려 있음
+ col(240,y1+55,y0-27-open-20);   // 둘째 기둥: 위 벽에 붙고, 아래쪽이 열려 있음
+ return o}
 
 /* 판 데이터: h = 판 높이(아래가 시작, 맨 위 가운데가 출구) */
 const LEVELS=[
+ // 월드 1 · 기초 연습: 넓은 틈부터, 뒤로 갈수록 틈이 좁아져요 (140 → 95)
  {w:1,name:'자석이랑 인사해요',h:1100,start:[180,1050],flags:[[180,440]],
   tip:'화면 아무 데나 누르고 끌면 쇠구슬이 움직여요. 도형에 붙지 않게 위로 올라가요.',
   shapes:[...gate(820,180,140,[4,6]),...gate(560,100,130,[3,4]),...gate(320,260,130,[6,5]),P(5,180,140,32)]},
@@ -206,86 +223,90 @@ const LEVELS=[
  {w:1,name:'자석 숲',h:1800,start:[180,1750],flags:[[90,1110],[270,510]],
   tip:'도형 사이로 요리조리 빠져나가요.',
   shapes:forest(1560,10,150,false)},
+ course(1,'두 갈래 길','틈이 두 개씩 있어요. 어느 쪽으로 갈지 골라요.',230,
+  ['G 90 270 110','g 180 110','G 60 300 100','g 180 100','G 90 270 100','p 180']),
  {w:1,name:'좁은 길',h:2100,start:[180,2050],flags:[[260,1150],[180,670]],
   tip:'틈이 조금 좁아졌어요. 천천히 가운데로 지나가요.',
   shapes:[...gate(1820,180,100,[6,4]),...gate(1600,80,100,[3,4]),P(6,250,1460,30),...gate(1300,280,100,[5,6]),P(3,130,1150,32),
           ...gate(1000,180,95,[4,5]),...gate(780,90,95,[6,3]),...gate(560,270,95,[4,6]),P(5,180,410,30),...gate(260,180,95,[3,6])]},
- course(1,'두 갈래 길','틈이 두 개씩 있어요. 어느 쪽으로 갈지 골라요.',230,
-  ['G 90 270 110','g 180 110','G 60 300 100','g 180 100','G 90 270 100','p 180']),
- {w:2,name:'빙글빙글 문',h:1300,start:[180,1250],flags:[[180,870],[180,570]],
-  tip:'가운데 흰 점 도형은 쇠구슬을 당기면서 빙글 돌아요. 돌려서 틈을 넓혀 보세요.',
-  shapes:[...rowOf('sd',1020,0),...rowOf('tt',720,0),...rowOf('sd',420,0)]},
- {w:2,name:'풍차 길',h:1600,start:[180,1550],flags:[[180,900],[180,620]],
-  tip:'세모가 빙글빙글. 돌아가는 방향을 보고 지나가요.',
+ // 월드 2 · 미세 컨트롤: 좁은 틈, 옆으로 길게 비키기, 아래로 내려가는 뱀길 (110 → 90)
+ course(2,'옆으로 옆으로','틈이 왼쪽 끝, 오른쪽 끝에 번갈아 있어요. 옆으로 길게 움직여요.',160,
+  ['g 70 110','g 290 110','g 70 110','g 290 110','g 70 105','g 290 105','g 180 105']),
+ {w:2,name:'내려가는 길',h:1300,start:[180,1250],flags:[[180,780],[180,390]],
+  tip:'왼쪽 칸으로 올라가서, 가운데 칸은 아래로 내려가요. 마지막 오른쪽 칸으로 나가요.',
+  shapes:[...snake(1060,560,110),...gate(270,180,105,[4,6])]},
+ course(2,'좁은 지그재그','틈이 더 좁아지고, 틈 너머에 기둥이 숨어 있어요.',210,
+  ['g 80 95','p 250','g 280 95','p 110','g 80 95','p 250','g 280 95','g 180 95']),
+ {w:2,name:'뱀길 두 번',h:2000,start:[180,1950],flags:[[180,1500],[180,840],[180,460]],
+  tip:'오르락내리락 뱀길이 두 번 나와요. 두 번째는 반대쪽에서 들어가요.',
+  shapes:[...snake(1760,520,100),...snake(1100,520,95,true),...gate(340,270,95,[3,5]),...gate(150,120,95,[4,6])]},
+ course(2,'좁은 문 연속','좁은 문이 계속 나와요. 천천히, 가운데로.',190,
+  ['g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90']),
+ // 월드 3 · 타이밍: 노란 점 막대는 스스로 천천히 돌아요. 틈이 열릴 때 지나가요 (뒤로 갈수록 빨라지고 틈이 좁아짐)
+ AUTO({w:3,name:'빙글빙글 문',h:1300,start:[180,1250],flags:[[180,870],[180,570]],
+  tip:'노란 점 막대는 혼자서 천천히 돌아요. 길이 열릴 때를 기다렸다가 지나가요.',
+  shapes:[...rowOf('sd',1020,0),...rowOf('tt',720,0),...rowOf('sd',420,0)]},35),
+ AUTO(course(3,'회전 미로','돌아가는 막대와 벽이 번갈아 나와요. 막대가 세워질 때를 노려요.',230,
+  ['sd','g 90 110','tt','g 270 110','tt','sd','tt']),38),
+ AUTO({w:3,name:'풍차 길',h:1600,start:[180,1550],flags:[[180,900],[180,620]],
+  tip:'풍차처럼 도는 막대 사이에 좁은 문도 있어요.',
   shapes:[...rowOf('tt',1300,0),...rowOf('sd',1030,0),...rowOf('tt',760,0),
           ...gate(480,180,100,[4,6]),
-          ...rowOf('sd',250,0)]},
- {w:2,name:'돌고 도는 숲',h:1900,start:[180,1850],flags:[[90,1180],[270,540]],
-  tip:'숲의 도형들이 돌아요. 돌고 나면 길이 바뀌어요.',
-  shapes:forest(1660,10,160,true)},
- {w:2,name:'큰 문',h:2300,start:[180,2250],flags:[[180,1450],[180,1010],[180,570]],
-  tip:'지금까지 나온 길이 다 모였어요. 깃발을 하나씩 찾아가요.',
+          ...rowOf('sd',250,0)]},40),
+ AUTO(course(3,'돌림 문 세 개','돌림 문을 세 번 지나가요. 문이 열릴 때까지 기다려도 돼요.',230,
+  ['g 180 100','sd','st','sd','g 90 95','tt','sd']),44),
+ AUTO(course(3,'회전 계단','도는 문만 계속 나와요. 박자를 맞춰 올라가요.',200,
+  ['sd','tt','st','dd','sd','pp','st','tt','sd']),48),
+ // 월드 4 · 경사: 노란 화살표 바닥이 쇠구슬을 한쪽으로 밀어요 (120 → 95)
+ slopeCourse(4,'미끄러운 바닥','노란 화살표 바닥에서는 화살표 쪽으로 미끄러져요. 반대로 밀면서 버텨요.',230,
+  ['g 180 120','g 90 120','g 270 120','g 180 120','g 180 110'],[[0,'right'],[3,'left']]),
+ slopeCourse(4,'내리막 거슬러 오르기','화살표가 아래를 보면 거꾸로 밀려요. 꾹 밀고 올라가요.',220,
+  ['g 180 110','g 90 110','g 270 110','g 180 110','g 90 110','g 270 110'],[[0,'down'],[1,'down'],[3,'down'],[4,'down']]),
+ slopeCourse(4,'옆바람 지그재그','바닥이 옆으로 밀어요. 자석 쪽으로 밀리지 않게 조심해요.',220,
+  ['g 80 100','g 280 100','g 80 100','g 280 100','g 80 100','g 280 100','g 180 100'],[[0,'left'],[1,'right'],[3,'left'],[4,'right']]),
+ slopeCourse(4,'경사 계단','경사 방향이 계속 바뀌어요. 화살표를 보고 미리 버텨요.',230,
+  ['g 270 100','g 180 100','g 90 100','G 90 270 100','g 90 95','g 270 95','g 180 95'],[[0,'left'],[1,'down'],[3,'right'],[4,'up']]),
+ slopeCourse(4,'경사 성','경사와 자석이 모두 있는 성이에요. 화살표를 잘 보고 가요.',220,
+  ['g 180 95','G 90 270 95','g 180 95','g 80 95','p 250','g 280 95','g 90 95','G 90 270 95','g 270 95','g 180 95'],
+  [[0,'right'],[1,'down',0,180],[3,'left'],[4,'down',180,180],[6,'right'],[7,'up']]),
+ // 월드 5 · 경사 + 구멍: 까만 구멍에 빠지면 깃발로 돌아가요. 경사가 구멍 쪽으로 밀어요 (120 → 90)
+ holeCourse(5,'구멍 조심','까만 구멍에 빠지면 깃발로 돌아가요. 구멍을 빙 돌아서 가요.',230,
+  ['g 180 120','g 90 120','g 270 120','g 180 120','g 180 110'],[],
+  [[0.5,150],[1.5,180],[3.5,220]]),
+ holeCourse(5,'구멍 징검다리','벽 쪽에 구멍이 있고 바닥이 옆으로 밀어요. 기둥과 구멍 사이로 지나가요.',220,
+  ['g 180 110','p 180','g 90 110','p 180','g 270 110','p 180','g 180 105'],[[0,'right'],[4,'left']],
+  [[1,30,28],[1,330,28],[3,30,30],[3,330,30],[5,30,28],[5,330,28],[0.5,240],[3.5,120]]),
+ holeCourse(5,'미끄러운 구멍','경사가 구멍 쪽으로 밀어요. 반대로 버티면서 지나가요.',220,
+  ['g 180 110','g 90 110','g 270 110','g 180 110','g 90 110','g 270 105'],
+  [[0,'left'],[1,'right'],[3,'left'],[4,'right']],
+  [[0.5,50],[1.5,310],[3.5,50],[4.5,310]]),
+ holeCourse(5,'구멍 문','좁은 문, 경사, 구멍이 함께 나와요. 천천히 가요.',230,
+  ['g 270 100','g 180 100','p 180','G 90 270 95','g 90 100','p 180','g 180 95'],
+  [[0,'down'],[1,'left'],[3,'right'],[4,'down']],
+  [[2,30,28],[2,330,28],[5,30,30],[5,330,30],[1.5,60,24],[3.5,300,24]]),
+ holeCourse(5,'구멍 성','월드 5의 마지막 판! 경사와 구멍을 모두 조심해요.',220,
+  ['g 180 95','p 180','G 90 270 95','p 180','g 80 95','p 180','g 280 95','g 180 90','G 90 270 90','g 90 90','g 180 90'],
+  [[0,'right'],[1,'down'],[3,'left'],[4,'right'],[6,'left'],[7,'up'],[9,'down']],
+  [[1,30,30],[1,330,30],[3,30,28],[3,330,28],[5,30,30],[5,330,30],[0.5,300,24],[3.5,50,24],[4.5,300,24],[6.5,60,24]]),
+ // 월드 6 · 끌어서 길 열기: 흰 점 막대를 쇠구슬로 끌어당겨 돌려서 통로를 만들어요 (110 → 90)
+ {w:6,name:'큰 문',h:2300,start:[180,2250],flags:[[180,1450],[180,1010],[180,570]],
+  tip:'흰 점 막대는 쇠구슬이 당기면 돌아요. 막대 끝을 살짝 끌어당겨 세운 뒤 옆으로 지나가요.',
   shapes:[...gate(2020,180,110,[4,6]),
           ...rowOf('sd',1800,0),
           ...gate(1560,90,110,[3,5]),...gate(1340,270,110,[5,3]),
           ...rowOf('tt',1120,0),...rowOf('sd',900,0),
           ...gate(680,180,100,[6,4]),
           ...rowOf('tt',470,0),...rowOf('sd',240,0)]},
- course(2,'회전 미로','돌아가는 도형과 벽이 번갈아 나와요.',230,
-  ['sd','g 90 110','tt','g 270 110','tt','sd','tt']),
- course(3,'좁은 지그재그','틈이 더 좁아지고, 틈 너머에 기둥이 숨어 있어요.',210,
-  ['g 80 95','p 250','g 280 95','p 110','g 80 95','p 250','g 280 95','g 180 95']),
- course(3,'섞인 숲','멈춘 도형과 도는 도형이 섞인 숲이에요.',150,
-  ['fa','rb','fa','fb','ra','fb','fa','rb','ra','fb','fa']),
- course(3,'돌림 문 세 개','돌림 문을 세 번 지나가요. 문이 돌 때까지 기다려도 돼요.',230,
-  ['g 180 110','sd','st','sd','g 90 100','tt','sd']),
- course(3,'갈림길','틈 두 개 중 덜 당기는 쪽을 찾아요.',220,
+ course(6,'갈림길','틈 두 개 중 덜 당기는 쪽을 찾고, 막대는 끌어서 열어요.',220,
   ['G 90 270 100','tt','g 180 100','G 70 290 95','dd','G 90 270 95','pp','g 180 95']),
- course(3,'긴 탈출','길이가 길어졌어요. 깃발을 꼭 챙겨요.',220,
+ course(6,'긴 탈출','길이가 길어졌어요. 깃발을 꼭 챙겨요.',220,
   ['g 180 100','sd','g 80 95','p 250','g 280 95','tt','G 90 270 95','dd','st','g 180 95']),
- course(4,'빙빙 숲','숲 전체가 빙글빙글 돌아요.',140,
-  ['ra','rb','ra','rb','ra','rb','ra','rb','ra','rb','ra','rb','ra']),
- course(4,'좁은 문 연속','좁은 문이 계속 나와요. 천천히, 가운데로.',190,
-  ['g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90','g 290 90','g 180 90','g 70 90','g 180 90']),
- course(4,'회전 계단','도는 문만 계속 나와요.',200,
-  ['sd','tt','st','dd','sd','pp','st','tt','sd']),
- course(4,'자석 성','두 갈래 문, 기둥, 돌림 문이 모두 있는 성이에요.',210,
+ course(6,'자석 성','두 갈래 문, 기둥, 끌어 여는 문이 모두 있는 성이에요.',210,
   ['G 90 270 90','p 180','g 180 90','dd','G 70 290 90','st','g 80 90','pp','g 280 90','sd','g 180 90']),
- course(4,'마지막 탈출','세계 일주의 마지막 판! 지금까지 배운 걸 다 써 봐요.',210,
-  ['g 180 95','sd','G 90 270 90','tt','g 70 90','p 250','g 290 90','dd','rb','ra','st','G 90 270 90','sd','g 180 90']),
- // 월드 5: 노란 화살표 바닥(경사)이 쇠구슬을 한쪽으로 밀어요
- slopeCourse(5,'미끄러운 바닥','노란 화살표 바닥에서는 화살표 쪽으로 미끄러져요. 반대로 밀면서 버텨요.',230,
-  ['g 180 120','g 90 120','g 270 120','g 180 120','g 180 110'],[[0,'right'],[3,'left']]),
- slopeCourse(5,'내리막 거슬러 오르기','화살표가 아래를 보면 거꾸로 밀려요. 꾹 밀고 올라가요.',220,
-  ['g 180 110','g 90 110','g 270 110','g 180 110','g 90 110','g 270 110'],[[0,'down'],[1,'down'],[3,'down'],[4,'down']]),
- slopeCourse(5,'옆바람 지그재그','바닥이 옆으로 밀어요. 자석 쪽으로 밀리지 않게 조심해요.',220,
-  ['g 80 100','g 280 100','g 80 100','g 280 100','g 80 100','g 280 100','g 180 100'],[[0,'left'],[1,'right'],[3,'left'],[4,'right']]),
- slopeCourse(5,'도는 문과 경사','경사가 도는 문 쪽으로 밀어요. 문이 열릴 때를 기다려요.',230,
-  ['sd','g 180 100','tt','st','g 90 100','dd','sd'],[[0,'left'],[1,'down'],[3,'right'],[4,'up']]),
- slopeCourse(5,'경사 성','경사와 자석이 모두 있는 성이에요. 화살표를 잘 보고 가요.',220,
-  ['g 180 95','G 90 270 95','sd','g 80 95','p 250','g 280 95','tt','G 90 270 95','st','g 180 95'],
-  [[0,'right'],[1,'down',0,180],[3,'left'],[4,'down',180,180],[6,'right'],[7,'up']]),
- // 월드 6: 까만 구멍에 빠지면 깃발로 돌아가요. 뒤로 갈수록 경사가 구멍 쪽으로 밀어요
- holeCourse(6,'구멍 조심','까만 구멍에 빠지면 깃발로 돌아가요. 구멍을 빙 돌아서 가요.',230,
-  ['g 180 120','g 90 120','g 270 120','g 180 120','g 180 110'],[],
-  [[0.5,150],[1.5,180],[3.5,220]]),
- holeCourse(6,'구멍 징검다리','벽 쪽에도 구멍이 있어요. 도형 사이 틈으로 지나가요.',220,
-  ['g 180 110','tt','g 90 110','pp','g 270 110','tt','g 180 105'],[],
-  [[1,30,28],[1,330,28],[3,30,30],[3,330,30],[5,30,28],[5,330,28],[0.5,240],[3.5,120]]),
- holeCourse(6,'미끄러운 구멍','경사가 구멍 쪽으로 밀어요. 반대로 버티면서 지나가요.',220,
-  ['g 180 110','g 90 110','g 270 110','g 180 110','g 90 110','g 270 105'],
-  [[0,'left'],[1,'right'],[3,'left'],[4,'right']],
-  [[0.5,50],[1.5,310],[3.5,50],[4.5,310]]),
- holeCourse(6,'구멍 문','도는 문, 경사, 구멍이 함께 나와요. 천천히 가요.',230,
-  ['sd','g 180 100','tt','st','g 90 100','pp','sd'],
-  [[0,'down'],[1,'left'],[3,'right'],[4,'down']],
-  [[2,30,28],[2,330,28],[5,30,30],[5,330,30],[1.5,60,24],[3.5,300,24]]),
- holeCourse(6,'구멍 성','월드 6의 마지막 판! 경사와 구멍을 모두 조심해요.',220,
-  ['g 180 95','pp','G 90 270 95','tt','g 80 95','pp','g 280 95','sd','G 90 270 90','st','g 180 90'],
-  [[0,'right'],[1,'down'],[3,'left'],[4,'right'],[6,'left'],[7,'up'],[9,'down']],
-  [[1,30,30],[1,330,30],[3,30,28],[3,330,28],[5,30,30],[5,330,30],[0.5,300,24],[3.5,50,24],[4.5,300,24],[6.5,60,24]])
+ course(6,'마지막 탈출','세계 일주의 마지막 판! 지금까지 배운 걸 다 써 봐요.',210,
+  ['g 180 95','sd','G 90 270 90','tt','g 70 90','p 250','g 290 90','dd','rb','ra','st','G 90 270 90','sd','g 180 90'])
 ];
-const WNAME={1:'월드 1 · 피해서 지나가기',2:'월드 2 · 돌려서 길 열기',3:'월드 3 · 섞어서 지나가기',4:'월드 4 · 세계 일주 도전',5:'월드 5 · 미끄러운 경사',6:'월드 6 · 구멍을 피해서'};
+const WNAME={1:'월드 1 · 기초 연습',2:'월드 2 · 섬세하게 움직이기',3:'월드 3 · 타이밍 맞추기',4:'월드 4 · 미끄러운 경사',5:'월드 5 · 경사와 구멍',6:'월드 6 · 끌어서 길 열기'};
 const NUM=i=>{const L=LEVELS[i];return `${L.w}-${LEVELS.slice(0,i+1).filter(o=>o.w===L.w).length}`};
 
 const cv=document.getElementById('c'),g=cv.getContext('2d');
@@ -293,13 +314,16 @@ const ov=document.getElementById('ov'),card=document.getElementById('card');
 const $=id=>document.getElementById(id);
 let scale=1,ox=0,VH=640,dpr=1,lvl=0,cur=LEVELS[0],S=null,paused=true,camY=0,mode='play';
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let best=store.get('mm_best2',[]);            // 판별 최고 별 (0 = 아직)
+let best=store.get('mm_best3',[]);            // 판별 최고 별 (0 = 아직)
 let skin=store.get('mm_ball',-1);             // -1 = 쇠구슬, 0~19 = 마그넷
 let customs=store.get('mm_custom',[]);        // 나만의 판 목록
 const clears=()=>LEVELS.reduce((a,_,i)=>a+(best[i]>0?1:0),0);
 const hasMag=i=>best[i]>0;
 // 테스트 전용: dev.html(PC 로컬 전용)이 index.html?dev 로 열면 모든 판이 열리고 음악이 꺼진 채 시작해요
 const DEV=typeof location!=='undefined'&&/[?&]dev(=|&|$)/.test(location.search||'');
+// 테스트 전용: ?dev&w=3,6 이면 그 월드만 판 고르기에 나오고, '다음 판'도 그 월드 안에서만 이어져요. 마지막 판을 깨면 엔딩 사진 (dev36.html)
+const ONLY=DEV?((/[?&]w=([\d,]+)/.exec(location.search||'')||[])[1]||'').split(',').filter(Boolean).map(Number):[];
+const nextLv=i=>{let j=i+1;while(ONLY.length&&j<LEVELS.length&&!ONLY.includes(LEVELS[j].w))j++;return j};
 // 판 잠금: 첫 판, 이미 깬 판, 바로 앞 판을 깬 판만 열려요
 const isOpen=i=>DEV||i===0||best[i]>0||best[i-1]>0;
 if(skin>=0&&!hasMag(skin))skin=-1;
@@ -334,14 +358,14 @@ function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
  for(const s of S.shapes){if(Math.abs(s.y-y)>s.r+RANGE)continue;
   for(const m of mags(s)){const dx=m[0]-x,dy=m[1]-y,d=Math.hypot(dx,dy);if(d>=RANGE)continue;
    const f=K/Math.max(d,14)**2*(1-d/RANGE);fx+=dx/d*f;fy+=dy/d*f;if(f>sf){sf=f;strong=m}
-   if(spin&&!s.lock){const rx=m[0]-s.x,ry=m[1]-s.y,Fx=-dx/d*f,Fy=-dy/d*f;s.w+=(rx*Fy-ry*Fx)*TK*spin}}}
+   if(spin&&!s.lock&&!s.sp){const rx=m[0]-s.x,ry=m[1]-s.y,Fx=-dx/d*f,Fy=-dy/d*f;s.w+=(rx*Fy-ry*Fx)*TK*spin}}}
  const fl=Math.hypot(fx,fy);if(fl>MAXF){fx*=MAXF/fl;fy*=MAXF/fl}
  return{fx,fy,strong:sf>25?strong:null}}
 
 /* ---------- 상태 ---------- */
 // i = 판 번호, 또는 나만의 판 객체
 function load(i){const L=typeof i==='number'?LEVELS[i]:i;lvl=typeof i==='number'?i:-1;cur=L;
- S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,k:s.k||1,ph:s.ph||0,ang:s.a*PI/180,w:0,lock:!!s.lock})),
+ S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,k:s.k||1,ph:s.ph||0,ang:s.a*PI/180,w:0,lock:!!s.lock,sp:(s.sp||0)*PI/180})),
     flags:L.flags.map(f=>({x:f[0],y:f[1],on:false})),
     slopes:(L.slopes||[]).map(o=>({...o})),holes:(L.holes||[]).map(o=>({...o})),   // 없으면 빈 칸 (기존 판은 그대로)
     p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
@@ -455,7 +479,8 @@ function update(dt){
  if(S.inv<=0){const r=pullAt(S.p.x,S.p.y,dt);fx=r.fx;fy=r.fy;S.strong=r.strong}
  S.pull=[fx,fy];
  // 도형 회전 (다른 도형·판 가장자리에 부딪히면 튕김)
- for(const s of S.shapes){if(s.lock)continue;s.w*=Math.exp(-2.5*dt);s.w=Math.max(-4,Math.min(4,s.w));if(Math.abs(s.w)<1e-3)continue;
+ for(const s of S.shapes){if(s.lock)continue;if(s.sp){s.ang+=s.sp*dt;continue}   // 스스로 도는 자석: 쇠구슬과 상관없이 일정한 속도로 돌아요
+  s.w*=Math.exp(-2.5*dt);s.w=Math.max(-4,Math.min(4,s.w));if(Math.abs(s.w)<1e-3)continue;
   const old=s.ang;s.ang+=s.w*dt;if(outOfBoard(s)||S.shapes.some(o=>o!==s&&overlap(s,o))){s.ang=old;s.w*=-.3}
   else if(Math.floor(old/(PI/6))!==Math.floor(s.ang/(PI/6))&&Math.abs(s.w)>.4)sfx.tick()}
  if(checkCatch()||checkHole())return;
@@ -526,7 +551,7 @@ function shape(s){const v=verts(s),c=COL[s.n];
  g.lineWidth=2;g.strokeStyle='rgba(255,255,255,.55)';g.stroke();
  for(const m of mags(s)){g.fillStyle='#3a3f55';g.beginPath();g.arc(m[0],m[1],3.2,0,TAU);g.fill()}
  if(s.lock){g.fillStyle='#7d8496';g.beginPath();g.arc(s.x,s.y,6,0,TAU);g.fill();g.strokeStyle='#e9ecf2';g.lineWidth=1.6;g.beginPath();g.moveTo(s.x-3,s.y-3);g.lineTo(s.x+3,s.y+3);g.moveTo(s.x+3,s.y-3);g.lineTo(s.x-3,s.y+3);g.stroke()}
- else{g.fillStyle='#fff';g.beginPath();g.arc(s.x,s.y,5,0,TAU);g.fill();g.strokeStyle=c;g.lineWidth=2.5;g.beginPath();g.arc(s.x,s.y,9,-PI*.8+s.ang,PI*.3+s.ang);g.stroke()}
+ else{g.fillStyle=s.sp?'#ffd84a':'#fff';g.beginPath();g.arc(s.x,s.y,5,0,TAU);g.fill();g.strokeStyle=c;g.lineWidth=2.5;g.beginPath();g.arc(s.x,s.y,9,-PI*.8+s.ang,PI*.3+s.ang);g.stroke()}
 }
 function ball(){const p=S.p;if(S.inv>0&&Math.floor(S.t*10)%2)return;
  let jx=0,jy=0;const pl=Math.hypot(...S.pull);if(pl>120&&!S.caught){jx=(Math.random()-.5)*1.6;jy=(Math.random()-.5)*1.6}
@@ -580,32 +605,49 @@ function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위�
  ${progBtn()}<button id="go">시작하기</button><br>${fsBtns()}<p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
  on('go',()=>{initAudio();menu()});on('resume',()=>{initAudio();resumeLevel()});fsWire(intro)}
 function startLevel(i){mode='play';edUI(false);load(i);
- show(`<h1>${esc(title())}</h1><p>${lvl<0?'내가 만든 판이에요. 출구까지 가 보세요!':cur.tip}</p><button id="go">출발!</button>`);on('go',()=>{sfx.go();hide()})}
+ show(`<h1>${esc(title())}</h1><p>${lvl<0?'내가 만든 판이에요. 출구까지 가 보세요!':cur.tip}</p><button class="del" id="quit">그만하기</button><button id="go">출발!</button>`);on('go',()=>{sfx.go();hide()});on('quit',()=>{resumable=false;(lvl<0?myBoards:menu)()})}
 function win(){S.won=true;resumable=false;const st=starsOf(S.count);
  sfx.win();
  if(lvl<0){show(`<h1>내 판 탈출!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
   <button class="sec" id="re">다시</button><button id="ed">고치기</button><button class="sec" id="mn">판 고르기</button>`);
   on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
- const first=!(best[lvl]>0),before=clears();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best2',best);
+ const first=!(best[lvl]>0),before=clears();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best3',best);
  const after=clears(),tier=TIERS.find(t=>t.need>0&&t.need>before&&t.need<=after),m=MAGNETS[lvl];
- const lastLv=lvl===LEVELS.length-1;if(first&&m)sfx.magnet();if(tier)sfx.unlock();
+ const nx=nextLv(lvl),lastLv=nx>=LEVELS.length;if(first&&m)sfx.magnet();if(tier)sfx.unlock();
+ const allNow=before<LEVELS.length&&after===LEVELS.length||ONLY.length>0&&lastLv;   // 방금 30판을 모두 깼으면 엔딩 사진으로 (테스트 월드 모드는 마지막 판을 깨면)
  show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
  ${first&&m?`<div class="mag"><div class="big">${m.e}</div><b>새 마그넷! ${m.c} · ${m.name}</b><p>${m.d}</p><button class="ok" id="use">이 마그넷으로 굴리기</button></div>`:''}
  ${tier?`<p class="unlock">🛠 나만의 판에서 <b>${tier.what}</b>을(를) 쓸 수 있어요!</p>`:''}
- <button class="sec" id="re">다시</button><button id="nx">${lastLv?'판 고르기':'다음 판'}</button>`);
+ <button class="sec" id="re">다시</button><button id="nx">${allNow?'🎁 숨겨진 사진 보기':lastLv?'판 고르기':'다음 판'}</button>`);
  on('use',()=>{skin=lvl;store.set('mm_ball',skin);$('use').textContent='✓ 이 마그넷으로 굴려요';$('use').disabled=true});
- on('re',()=>startLevel(lvl));on('nx',()=>lastLv?menu():startLevel(lvl+1))}
+ on('re',()=>startLevel(lvl));on('nx',()=>allNow?ending():lastLv?menu():startLevel(nx))}
+/* ---------- 엔딩: 30판을 모두 깨면 숨겨진 사진(ending.jpg)이 굵은 모자이크에서 9초 동안 천천히 선명해져요 ---------- */
+let endRaf=0;
+function ending(){show(`<h1>🌍 세계 일주 완료!</h1><p>월드 6까지 모두 탈출했어요.<br>숨겨진 사진이 나타나요…</p>
+ <div class="endf"><canvas id="endc"></canvas></div><div class="endb"><i id="endb"></i></div><p id="endm" class="endm">✨ 진짜 자석판 앞의 탈출 대장! ✨</p>
+ <button class="sec" id="endre">다시 보기</button><button id="endmn">판 고르기</button>`);
+ const c=$('endc'),cg=c.getContext('2d'),tmp=document.createElement('canvas'),tg=tmp.getContext('2d'),img=new Image();let t0=0,done=false;
+ function fr(now){if(!c.isConnected)return;if(!t0)t0=now;const k=Math.min(1,(now-t0)/9000),e=k*k*(3-2*k),W=c.width,H=c.height;
+  const s=Math.max(W/img.width,H/img.height),sw=W/s,sh=H/s,sx=(img.width-sw)/2,sy=(img.height-sh)/2;
+  const cw=k>=1?W:Math.max(1,Math.round(6*Math.pow(W/6,e))),ch=Math.max(1,Math.round(cw*H/W));   // 모자이크 칸 수: 가로 6칸 → 원본
+  tmp.width=cw;tmp.height=ch;tg.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);cg.imageSmoothingEnabled=k>=1;cg.drawImage(tmp,0,0,cw,ch,0,0,W,H);
+  if(cw<40){cg.strokeStyle='rgba(255,255,255,.18)';cg.lineWidth=Math.max(1,W/cw*.06);cg.beginPath();for(let i=1;i<cw;i++){cg.moveTo(i*W/cw,0);cg.lineTo(i*W/cw,H)}for(let j=1;j<ch;j++){cg.moveTo(0,j*H/ch);cg.lineTo(W,j*H/ch)}cg.stroke()}
+  $('endb').style.width=k*100+'%';if(k>=1&&!done){done=true;$('endm').style.opacity=1;sfx.magnet()}
+  if(k<1)endRaf=requestAnimationFrame(fr)}
+ const run=()=>{cancelAnimationFrame(endRaf);t0=0;done=false;$('endm').style.opacity=0;const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);endRaf=requestAnimationFrame(fr)};
+ img.onload=run;img.src='ending.jpg';
+ on('endre',run);on('endmn',()=>{cancelAnimationFrame(endRaf);menu()})}
 function menu(){mode='play';edUI(false);
- const ws=[...new Set(LEVELS.map(L=>L.w))],c=clears(),mg=MAGNETS.filter((_,i)=>hasMag(i)).length;
+ const ws=[...new Set(LEVELS.map(L=>L.w))].filter(w=>!ONLY.length||ONLY.includes(w)),c=clears(),mg=MAGNETS.filter((_,i)=>hasMag(i)).length;
  show(`<h1>판 고르기${DEV?' (테스트)':''}</h1>${ws.map(w=>`<h2>${WNAME[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':
    `<button data-i="${i}"${isOpen(i)?'':' class="lock" disabled'}>${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):isOpen(i)?'아직':'🔒'}</small></button>`).join('')}</div>`).join('')}
- <button class="ok" id="mg">🧲 마그넷 모음 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><br>
- ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':progBtn()}<button class="sec" id="help">규칙 보기</button>
- <div><button class="del" id="tm">${snd.music?'🎵 음악 켜짐':'🎵 음악 꺼짐'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켜짐':'🔈 효과음 꺼짐'}</button>${fsBtns()}</div>`);
+ ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':progBtn()}
+ <div class="mb"><button class="ok" id="mg">🧲 마그넷 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><button class="sec" id="help">📖 규칙</button>
+ <button class="del" id="tm">${snd.music?'🎵 음악 켬':'🎵 음악 끔'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켬':'🔈 효과음 끔'}</button>${fsBtns()}${c===LEVELS.length||DEV?'<button class="ok" id="end">🖼 숨겨진 사진</button>':''}</div>`);
  on('resume',resumeLevel);fsWire(menu);
  on('tm',()=>{initAudio();setSound('music',!snd.music);menu()});on('ts',()=>{initAudio();setSound('sfx',!snd.sfx);menu()});
  card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
- on('help',intro);on('mg',collection);on('my',myBoards);on('back',hide)}
+ on('help',intro);on('mg',collection);on('my',myBoards);on('back',hide);on('end',ending)}
 let resumable=false;   // 판을 하는 중에 메뉴를 열었을 때만 "계속하기"
 
 /* ---------- 마그넷 모음 ---------- */
@@ -741,13 +783,13 @@ function iosCard(back){show(`<h1>홈 화면에 추가</h1><p>아이폰은 홈 �
 function fsChange(){if(mode==='play'&&!paused&&S&&!S.won){show(`<h1>잠깐 멈춤</h1><p>${esc(title())}</p><button id="go">계속하기</button>`);on('go',hide)}}
 document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
 
-/* ---------- 진행 저장 (mm_prog: 하던 판 번호와 마지막 깃발 위치) ---------- */
+/* ---------- 진행 저장 (mm_prog3: 하던 판 번호와 마지막 깃발 위치) ---------- */
 let progKey=null;
 // 루프에서 매번 불러요. 판·깃발이 바뀐 때만 저장하고, 판을 깨면 지워요 (나만의 판은 저장 안 함)
 function progSave(){if(mode!=='play'||!S||lvl<0||cur!==LEVELS[lvl])return;
- if(S.won){if(progKey!=='won'){progKey='won';store.set('mm_prog',null)}return}
- if(paused)return;const k=lvl+','+S.cp.x+','+S.cp.y;if(k!==progKey){progKey=k;store.set('mm_prog',{lv:lvl,cp:[S.cp.x,S.cp.y]})}}
-function progGet(){const p=store.get('mm_prog',null);return p&&Number.isInteger(p.lv)&&p.lv>=0&&p.lv<LEVELS.length?p:null}
+ if(S.won){if(progKey!=='won'){progKey='won';store.set('mm_prog3',null)}return}
+ if(paused)return;const k=lvl+','+S.cp.x+','+S.cp.y;if(k!==progKey){progKey=k;store.set('mm_prog3',{lv:lvl,cp:[S.cp.x,S.cp.y]})}}
+function progGet(){const p=store.get('mm_prog3',null);return p&&Number.isInteger(p.lv)&&p.lv>=0&&p.lv<LEVELS.length?p:null}
 function progBtn(){const p=progGet();if(!p)return'';const c=p.cp||[],fl=LEVELS[p.lv].flags.some(f=>f[0]===c[0]&&f[1]===c[1]);
  return`<button class="ok" id="resume">▶ 이어 하기 · ${NUM(p.lv)} ${esc(LEVELS[p.lv].name)}${fl?' 🚩':''}</button>`}
 // 저장된 판을 열고, 저장된 깃발이 지금 판 데이터에도 있으면 그 깃발에서 시작
