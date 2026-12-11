@@ -92,6 +92,7 @@ const JOY=170,JR=55,DOOR=[140,220];        // 조이스틱 최고 속도(px/초)
 const SLOPE=70,HOLE_PULL=30,HOLE_EDGE=14;  // 경사가 미는 힘(px/초, 조이스틱 170보다 약해서 버틸 수 있음) / 구멍 가장자리에서 빨려 드는 약한 힘, 그 띠 두께(px)
 const SDIR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};   // 경사 dir: 미는 쪽
 const PI=Math.PI,TAU=PI*2;
+const MAGZ=0.3;   // 자석 자리: 변 가운데에서 변 길이의 ±30%(가운데 60%). 그 밖(모서리 쪽)에 닿으면 붙지 않고 미끄러져요
 const COL={3:'#ff5a5a',4:'#4a86ff',5:'#ffc22e',6:'#35c278',8:'#a66bff'};
 const SNAME={3:'세모',4:'네모',5:'오각',6:'육각',8:'팔각'};
 const DEFA={3:-90,4:45,5:-90,6:0,8:22.5};   // 기본 각도: 세모 위로 뾰족, 네모 정사각형, 오각 위로 뾰족, 육각 옆으로 뾰족, 팔각 평평
@@ -140,6 +141,10 @@ const TIERS=[{need:0,what:'세모·네모 자석'},{need:5,what:'오각·육각 
 function hwOf(n,r,a){let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(Math.cos(a*PI/180+i*TAU/n)));return m*r}
 function P(n,x,y,r=38,a=DEFA[n]){return{n,x,y,r,a,lock:1}}
 function R(n,x,y,r=40,a=DEFA[n]){return{n,x,y,r,a,lock:0}}
+// 길쭉한 도형 (정다각형을 세로로 눌러 만듦). a = 가로 반 길이, b = 세로 반 두께, ang = 각도, lock 1 = 고정 / 0 = 회전
+function BAR(x,y,a,b,ang=0,lock=0){return{n:4,x,y,r:a*Math.SQRT2,k:a/b,ph:45,a:ang,lock}}   // 막대 (긴 네모)
+function DIA(x,y,a,b,ang=0,lock=0){return{n:4,x,y,r:a,k:a/b,ph:0,a:ang,lock}}              // 마름모
+function LTRI(x,y,r,k,ang=0,lock=1){return{n:3,x,y,r,k,ph:0,a:ang,lock}}                   // 긴 세모 (ang=0이면 오른쪽으로 뾰족)
 function wall(y,gaps,ns=[4,6],r=38){const o=[];let k=0;const nx=()=>{const n=ns[k++%ns.length];return[n,hwOf(n,r,DEFA[n])]};
  gaps=gaps.map(([gx,gw])=>[gx-gw/2,gx+gw/2]).sort((a,b)=>a[0]-b[0]);
  let e=gaps[0][0];while(e>12){const[n,h]=nx();o.push(P(n,e-h,y,r));e-=2*h+8}
@@ -151,10 +156,12 @@ function wall(y,gaps,ns=[4,6],r=38){const o=[];let k=0;const nx=()=>{const n=ns[
 function gate(y,gx,gw,ns,r){return wall(y,[[gx,gw]],ns,r)}
 function forest(y0,rows,step,spin){const o=[];const ns=[3,4,5,6];let k=0;
  for(let j=0;j<rows;j++){const y=y0-j*step,xs=j%2?[0,180,360]:[90,270];
-  for(const x of xs){const n=ns[k++%4],edge=x===0||x===360;o.push(spin&&!edge?R(n,x,y,34):P(n,x,y,34))}}
+  // 도는 숲: 두 칸 줄은 긴 막대 둘(돌리지 않으면 벽에서 벽까지 막힘), 세 칸 줄은 가운데 짧은 막대
+  if(spin&&!(j%2)){o.push(BAR(90,y,84,11),BAR(270,y,84,11));continue}
+  for(const x of xs){const n=ns[k++%4],edge=x===0||x===360;o.push(spin&&!edge?BAR(x,y,50,10):P(n,x,y,34))}}
  return o}
 /* 줄 단위로 판 짓기: 'g 틈x 틈폭' 한 틈 벽, 'G x1 x2 틈폭' 두 틈 벽, 'p x' 기둥,
-   'sd' 가운데 회전 마름모 문, 'st' 가운데 회전 큰 세모 문, 'tt' 회전 세모 둘, 'dd' 회전 마름모 둘, 'pp' 회전 오각 둘,
+   'sd' 가운데 회전 막대 문, 'st' 긴 세모 사이 회전 굵은 막대 문, 'tt' 회전 막대 둘, 'dd' 고정 마름모 양옆 회전 막대 둘, 'pp' 고정 긴 세모 양옆 회전 막대 둘,
    'fa'/'fb' 숲 줄(고정), 'ra'/'rb' 숲 줄(회전). 깃발은 세 줄마다 빈자리에 자동으로 */
 const NSC=[[4,6],[3,5],[6,4],[5,3],[4,3],[6,5]];
 function rowOf(tok,y,j){const[t,...a]=tok.split(' '),v=a.map(Number),ns=NSC[j%NSC.length];
@@ -162,13 +169,16 @@ function rowOf(tok,y,j){const[t,...a]=tok.split(' '),v=a.map(Number),ns=NSC[j%NS
   case 'g':return wall(y,[[v[0],v[1]]],ns);
   case 'G':return wall(y,[[v[0],v[2]],[v[1],v[2]]],ns);
   case 'p':return[P(ns[0],v[0],y,30)];
-  case 'sd':return[P(6,20,y,40),R(4,180,y,44,0),P(6,340,y,40)];
-  case 'st':return[P(5,25,y,38),R(3,180,y,50,0),P(5,335,y,38)];
-  case 'tt':return[R(3,110,y,40),R(3,250,y,40)];
-  case 'dd':return[R(4,90,y,42,0),P(6,180,y,30),R(4,270,y,42,0)];
-  case 'pp':return[R(5,100,y,38),R(5,260,y,38)];
-  case 'fa':case 'ra':return[90,270].map((x,i)=>(t==='ra'?R:P)([3,4,5,6][(j+i)%4],x,y,34));
-  case 'fb':case 'rb':return[0,180,360].map((x,i)=>(t==='rb'&&x===180?R:P)([3,4,5,6][(j+i)%4],x,y,34));
+  // 회전 줄: 도는 도형이 지나가는 원(돌 때 쓸고 가는 자리)이 벽에서 벽까지 막아서, 돌려서 틈을 만들어야만 지나가요.
+  // 도는 도형은 이웃 도형에 부딪히지 않고 한 바퀴 돌 수 있어요
+  case 'sd':return[P(6,20,y,40),BAR(180,y,106,12),P(6,340,y,40)];                       // 가운데 긴 막대 문
+  case 'st':return[LTRI(-10,y,70,1.6,0),BAR(180,y,106,16),LTRI(370,y,70,1.6,180)];       // 긴 세모 사이 굵은 막대 문
+  case 'tt':return[BAR(95,y,80,11),BAR(265,y,80,11)];                                    // 막대 둘
+  case 'dd':return[BAR(80,y,64,11),DIA(180,y,30,20,0,1),BAR(280,y,64,11)];              // 고정 마름모 양옆 막대 둘
+  case 'pp':return[BAR(85,y,70,11),LTRI(180,y,30,1.5,-90),BAR(275,y,70,11)];            // 고정 긴 세모 양옆 막대 둘
+  case 'fa':return[90,270].map((x,i)=>P([3,4,5,6][(j+i)%4],x,y,34));
+  case 'ra':return[BAR(90,y,84,11),BAR(270,y,84,11)];
+  case 'fb':case 'rb':return[0,180,360].map((x,i)=>t==='rb'&&x===180?BAR(x,y,50,10):P([3,4,5,6][(j+i)%4],x,y,34));
  }
  throw new Error('모르는 줄: '+tok)}
 function course(w,name,tip,sp,toks){const n=toks.length,h=380+(n-1)*sp,shapes=[],flags=[];
@@ -204,31 +214,25 @@ const LEVELS=[
   ['G 90 270 110','g 180 110','G 60 300 100','g 180 100','G 90 270 100','p 180']),
  {w:2,name:'빙글빙글 문',h:1300,start:[180,1250],flags:[[180,870],[180,570]],
   tip:'가운데 흰 점 도형은 쇠구슬을 당기면서 빙글 돌아요. 돌려서 틈을 넓혀 보세요.',
-  shapes:[P(6,20,1020,40),R(4,180,1020,40,0),P(6,340,1020,40),
-          P(5,25,720,38),R(3,180,720,44,90),P(5,335,720,38),
-          P(4,30,420,40),R(4,180,420,46,0),P(4,330,420,40)]},
+  shapes:[...rowOf('sd',1020,0),...rowOf('tt',720,0),...rowOf('sd',420,0)]},
  {w:2,name:'풍차 길',h:1600,start:[180,1550],flags:[[180,900],[180,620]],
   tip:'세모가 빙글빙글. 돌아가는 방향을 보고 지나가요.',
-  shapes:[R(3,110,1300,40),R(3,250,1300,40),
-          P(5,30,1030,38),R(3,180,1030,50,0),P(5,330,1030,38),
-          R(4,90,760,42,0),P(6,180,760,30),R(4,270,760,42,0),
+  shapes:[...rowOf('tt',1300,0),...rowOf('sd',1030,0),...rowOf('tt',760,0),
           ...gate(480,180,100,[4,6]),
-          P(6,30,250,40),R(4,180,250,44,0),P(6,330,250,40)]},
+          ...rowOf('sd',250,0)]},
  {w:2,name:'돌고 도는 숲',h:1900,start:[180,1850],flags:[[90,1180],[270,540]],
   tip:'숲의 도형들이 돌아요. 돌고 나면 길이 바뀌어요.',
   shapes:forest(1660,10,160,true)},
  {w:2,name:'큰 문',h:2300,start:[180,2250],flags:[[180,1450],[180,1010],[180,570]],
   tip:'지금까지 나온 길이 다 모였어요. 깃발을 하나씩 찾아가요.',
   shapes:[...gate(2020,180,110,[4,6]),
-          P(6,30,1800,40),R(4,180,1800,44,0),P(6,330,1800,40),
+          ...rowOf('sd',1800,0),
           ...gate(1560,90,110,[3,5]),...gate(1340,270,110,[5,3]),
-          R(3,110,1120,40),R(3,250,1120,40),
-          P(5,25,900,38),R(3,180,900,50,0),P(5,335,900,38),
+          ...rowOf('tt',1120,0),...rowOf('sd',900,0),
           ...gate(680,180,100,[6,4]),
-          R(4,90,470,42,0),P(6,180,470,30),R(4,270,470,42,0),
-          P(4,30,240,40),R(4,180,240,46,0),P(4,330,240,40)]},
+          ...rowOf('tt',470,0),...rowOf('sd',240,0)]},
  course(2,'회전 미로','돌아가는 도형과 벽이 번갈아 나와요.',230,
-  ['sd','g 90 110','tt','g 270 110','dd','st','pp']),
+  ['sd','g 90 110','tt','g 270 110','tt','sd','tt']),
  course(3,'좁은 지그재그','틈이 더 좁아지고, 틈 너머에 기둥이 숨어 있어요.',210,
   ['g 80 95','p 250','g 280 95','p 110','g 80 95','p 250','g 280 95','g 180 95']),
  course(3,'섞인 숲','멈춘 도형과 도는 도형이 섞인 숲이에요.',150,
@@ -306,12 +310,24 @@ function resize(){dpr=window.devicePixelRatio||1;const rc=cv.getBoundingClientRe
 addEventListener('resize',resize);resize();
 
 /* ---------- 도형 수학 ---------- */
-function verts(s){const v=[];for(let i=0;i<s.n;i++){const a=s.ang+i*TAU/s.n;v.push([s.x+s.r*Math.cos(a),s.y+s.r*Math.sin(a)])}return v}
+// 꼭짓점: 정다각형을 세로로 k배 눌러(k=1이면 그대로) ph도 돌린 뒤, 도형 각도 ang만큼 돌려요. 막대·마름모·긴 세모가 이렇게 만들어져요
+function verts(s){const v=[],k=s.k||1,ph=(s.ph||0)*PI/180,c=Math.cos(s.ang),sn=Math.sin(s.ang);
+ for(let i=0;i<s.n;i++){const a=ph+i*TAU/s.n,lx=s.r*Math.cos(a),ly=s.r*Math.sin(a)/k;v.push([s.x+lx*c-ly*sn,s.y+lx*sn+ly*c])}return v}
 function mags(s){const v=verts(s),m=[];for(let i=0;i<s.n;i++){const a=v[i],b=v[(i+1)%s.n];m.push([(a[0]+b[0])/2,(a[1]+b[1])/2])}return m}
 function inside(px,py,v){let sg=0;for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length];const c=(b[0]-a[0])*(py-a[1])-(b[1]-a[1])*(px-a[0]);if(c!==0){if(sg&&Math.sign(c)!==sg)return false;sg=Math.sign(c)}}return true}
 function segPt(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];let t=((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy);t=Math.max(0,Math.min(1,t));return[a[0]+dx*t,a[1]+dy*t]}
 function nearest(px,py,s){const v=verts(s);let bd=1e9,bp=null;for(let i=0;i<v.length;i++){const q=segPt(px,py,v[i],v[(i+1)%v.length]);const d=Math.hypot(px-q[0],py-q[1]);if(d<bd){bd=d;bp=q}}if(inside(px,py,v))bd=0;return[bd,bp]}
-function overlap(a,b){if(Math.hypot(a.x-b.x,a.y-b.y)>a.r+b.r)return false;const va=verts(a),vb=verts(b);for(const p of va)if(inside(p[0],p[1],vb))return true;for(const p of vb)if(inside(p[0],p[1],va))return true;return Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*0.55}
+// 쇠구슬이 도형 어디에 닿는지: 가장 가까운 점 q, 거리 d, 안에 들어갔는지, 변 가운데(자석 자리)인지 mag, 밖으로 밀어낼 방향 nx,ny
+function touch(px,py,s){const v=verts(s),n=v.length;let d=1e9,q=null,t=0,k=0;
+ for(let i=0;i<n;i++){const a=v[i],b=v[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1];const u=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy))),c=[a[0]+dx*u,a[1]+dy*u],e=Math.hypot(px-c[0],py-c[1]);if(e<d){d=e;q=c;t=u;k=i}}
+ const ins=inside(px,py,v);let nx,ny;
+ if(ins||d<1e-6){const a=v[k],b=v[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);nx=(b[1]-a[1])/L;ny=-(b[0]-a[0])/L;if(nx*(q[0]-s.x)+ny*(q[1]-s.y)<0){nx=-nx;ny=-ny}}else{nx=(px-q[0])/d;ny=(py-q[1])/d}
+ return{d:ins?0:d,q,ins,mag:Math.abs(t-.5)<=MAGZ,nx,ny}}
+function overlap(a,b){if(Math.hypot(a.x-b.x,a.y-b.y)>a.r+b.r)return false;const va=verts(a),vb=verts(b);for(const p of va)if(inside(p[0],p[1],vb))return true;for(const p of vb)if(inside(p[0],p[1],va))return true;
+ // 길쭉한 도형끼리는 꼭짓점이 안 들어가도 변이 엇갈릴 수 있어요 (십자 모양)
+ const X=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ for(let i=0;i<va.length;i++)for(let j=0;j<vb.length;j++){const p=va[i],q=va[(i+1)%va.length],r=vb[j],t=vb[(j+1)%vb.length];if(X(p,q,r)*X(p,q,t)<0&&X(r,t,p)*X(r,t,q)<0)return true}
+ return Math.hypot(a.x-b.x,a.y-b.y)<(a.r/(a.k||1)+b.r/(b.k||1))*0.55}
 function outOfBoard(s){return verts(s).some(p=>p[0]<2||p[0]>W-2||p[1]<2||p[1]>S.h-2)}
 // 한 점에서 받는 당기는 힘 (자동 테스트도 이 함수를 씀)
 function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
@@ -325,7 +341,7 @@ function pullAt(x,y,spin){let fx=0,fy=0,strong=null,sf=0;
 /* ---------- 상태 ---------- */
 // i = 판 번호, 또는 나만의 판 객체
 function load(i){const L=typeof i==='number'?LEVELS[i]:i;lvl=typeof i==='number'?i:-1;cur=L;
- S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,ang:s.a*PI/180,w:0,lock:!!s.lock})),
+ S={h:L.h,shapes:L.shapes.map(s=>({n:s.n,x:s.x,y:s.y,r:s.r,k:s.k||1,ph:s.ph||0,ang:s.a*PI/180,w:0,lock:!!s.lock})),
     flags:L.flags.map(f=>({x:f[0],y:f[1],on:false})),
     slopes:(L.slopes||[]).map(o=>({...o})),holes:(L.holes||[]).map(o=>({...o})),   // 없으면 빈 칸 (기존 판은 그대로)
     p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
@@ -415,7 +431,9 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 
 /* ---------- 업데이트 ---------- */
 function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];sfx.clank();try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
-function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const[d,q]=nearest(S.p.x,S.p.y,s);if(d<PR+3.5){catchBy(s,q);return true}}return false}
+function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const h=touch(S.p.x,S.p.y,s);
+ if(h.mag&&h.d<PR+3.5){catchBy(s,h.q);return true}                            // 변 가운데(자석)에 닿으면 철컥
+ if(h.ins||h.d<PR){S.p.x=h.q[0]+h.nx*PR;S.p.y=h.q[1]+h.ny*PR}}return false}   // 모서리 쪽은 자석이 없어서 밀려나며 미끄러져요
 // 바닥이 쇠구슬을 미는 힘: 경사 구역(겹치면 더해짐) + 구멍 가장자리 빨려 듦(edge). 경사·구멍 없는 판은 항상 0 (자동 테스트도 씀)
 function floorAt(x,y,edge=true){let fx=0,fy=0;
  for(const o of S.slopes)if(x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h){const d=SDIR[o.dir]||[0,0];fx+=d[0]*SLOPE;fy+=d[1]*SLOPE}
@@ -742,7 +760,7 @@ let last=performance.now();
 function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();progSave();
  musicTick();setHum(mode==='play'&&!paused&&S&&!S.caught&&!S.won&&S.inv<=0?Math.hypot(...S.pull)/MAXF:0);requestAnimationFrame(loop)}
 load(0);intro();requestAnimationFrame(loop);
-window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,floorAt,verts,PR,JOY,DOOR,W};
+window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,floorAt,verts,touch,segPt,PR,JOY,DOOR,W};
 }
 </script>
 </body>
