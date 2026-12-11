@@ -294,6 +294,10 @@ let skin=store.get('mm_ball',-1);             // -1 = 쇠구슬, 0~19 = 마그�
 let customs=store.get('mm_custom',[]);        // 나만의 판 목록
 const clears=()=>LEVELS.reduce((a,_,i)=>a+(best[i]>0?1:0),0);
 const hasMag=i=>best[i]>0;
+// 테스트 전용: dev.html(PC 로컬 전용)이 index.html?dev 로 열면 모든 판이 열리고 음악이 꺼진 채 시작해요
+const DEV=typeof location!=='undefined'&&/[?&]dev(=|&|$)/.test(location.search||'');
+// 판 잠금: 첫 판, 이미 깬 판, 바로 앞 판을 깬 판만 열려요
+const isOpen=i=>DEV||i===0||best[i]>0||best[i-1]>0;
 if(skin>=0&&!hasMag(skin))skin=-1;
 
 let oy=0;   // 캔버스 위쪽이 화면에서 내려온 거리 (노치 여백)
@@ -353,6 +357,7 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
 /* 파일 없이 WebAudio로 만들어요. 효과음 버스와 음악 버스를 따로 두고, 메뉴에서 각각 켜고 꺼요(mm_snd). */
 let ac=null,sfxBus=null,musBus=null,noiseBuf=null,hum=null;
 let snd=store.get('mm_snd',{music:true,sfx:true});
+if(DEV)snd={...snd,music:false};
 const MUSVOL=.55;
 function initAudio(){
  if(ac){if(ac.state==='suspended')ac.resume();return}
@@ -574,8 +579,8 @@ function win(){S.won=true;resumable=false;const st=starsOf(S.count);
  on('re',()=>startLevel(lvl));on('nx',()=>lastLv?menu():startLevel(lvl+1))}
 function menu(){mode='play';edUI(false);
  const ws=[...new Set(LEVELS.map(L=>L.w))],c=clears(),mg=MAGNETS.filter((_,i)=>hasMag(i)).length;
- show(`<h1>판 고르기</h1>${ws.map(w=>`<h2>${WNAME[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':
-   `<button data-i="${i}">${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):'아직'}</small></button>`).join('')}</div>`).join('')}
+ show(`<h1>판 고르기${DEV?' (테스트)':''}</h1>${ws.map(w=>`<h2>${WNAME[w]||'월드 '+w}</h2><div class="lv">${LEVELS.map((L,i)=>L.w!==w?'':
+   `<button data-i="${i}"${isOpen(i)?'':' class="lock" disabled'}>${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):isOpen(i)?'아직':'🔒'}</small></button>`).join('')}</div>`).join('')}
  <button class="ok" id="mg">🧲 마그넷 모음 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><br>
  ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':progBtn()}<button class="sec" id="help">규칙 보기</button>
  <div><button class="del" id="tm">${snd.music?'🎵 음악 켜짐':'🎵 음악 꺼짐'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켜짐':'🔈 효과음 꺼짐'}</button>${fsBtns()}</div>`);
@@ -728,7 +733,7 @@ function progGet(){const p=store.get('mm_prog',null);return p&&Number.isInteger(
 function progBtn(){const p=progGet();if(!p)return'';const c=p.cp||[],fl=LEVELS[p.lv].flags.some(f=>f[0]===c[0]&&f[1]===c[1]);
  return`<button class="ok" id="resume">▶ 이어 하기 · ${NUM(p.lv)} ${esc(LEVELS[p.lv].name)}${fl?' 🚩':''}</button>`}
 // 저장된 판을 열고, 저장된 깃발이 지금 판 데이터에도 있으면 그 깃발에서 시작
-function resumeLevel(){const p=progGet();if(!p){menu();return}startLevel(p.lv);
+function resumeLevel(){const p=progGet();if(!p||!isOpen(p.lv)){menu();return}startLevel(p.lv);
  const c=p.cp||[];if(!LEVELS[p.lv].flags.some(f=>f[0]===c[0]&&f[1]===c[1]))return;
  S.cp={x:c[0],y:c[1]};S.p.x=c[0];S.p.y=c[1];S.flags.forEach(f=>{if(f.y>=c[1])f.on=true});camY=camTarget();progKey=p.lv+','+c[0]+','+c[1]}
 
