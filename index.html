@@ -323,6 +323,9 @@ const hasMag=i=>best[i]>0;
 const DEV=typeof location!=='undefined'&&/[?&]dev(=|&|$)/.test(location.search||'');
 // 테스트 전용: ?dev&w=3,6 이면 그 월드만 판 고르기에 나오고, '다음 판'도 그 월드 안에서만 이어져요. 마지막 판을 깨면 엔딩 사진 (dev36.html)
 const ONLY=DEV?((/[?&]w=([\d,]+)/.exec(location.search||'')||[])[1]||'').split(',').filter(Boolean).map(Number):[];
+// 테스트 전용 녹화(dev 모드만): 판을 처음부터 깨면 프레임마다 [dt, 조이스틱 x, y]를 mm_rec 에 저장하고, 판 고르기에서 replays.json 으로 내보내요 (tools/test_game.mjs 가 재생)
+let rec=null;
+const recSig=i=>{let h=5381;const t=JSON.stringify(LEVELS[i]);for(let k=0;k<t.length;k++)h=(h*33+t.charCodeAt(k))>>>0;return h.toString(36)};   // 판 지문: 판이 바뀌면 달라져요
 const nextLv=i=>{let j=i+1;while(ONLY.length&&j<LEVELS.length&&!ONLY.includes(LEVELS[j].w))j++;return j};
 // 판 잠금: 첫 판, 이미 깬 판, 바로 앞 판을 깬 판만 열려요
 const isOpen=i=>DEV||i===0||best[i]>0||best[i-1]>0;
@@ -370,7 +373,7 @@ function load(i){const L=typeof i==='number'?LEVELS[i]:i;lvl=typeof i==='number'
     slopes:(L.slopes||[]).map(o=>({...o})),holes:(L.holes||[]).map(o=>({...o})),   // 없으면 빈 칸 (기존 판은 그대로)
     p:{x:L.start[0],y:L.start[1]},cp:{x:L.start[0],y:L.start[1]},
     caught:null,inv:0,count:0,time:0,won:false,pull:[0,0],strong:null,t:0,look:[0,-1],moved:false};
- camY=camTarget()}
+ camY=camTarget();rec=DEV&&typeof i==='number'?[]:null}
 function camTarget(){return Math.max(-70,Math.min(S.h-VH+30,S.p.y-VH*0.36))}
 const title=()=>lvl<0?`내 판 · ${cur.name}`:`${NUM(lvl)} ${cur.name}`;
 
@@ -466,12 +469,12 @@ function floorAt(x,y,edge=true){let fx=0,fy=0;
 // 구멍: 쇠구슬 가운데가 구멍 안에 들어가면 쏙 빠지고, 철컥처럼 체크포인트로 돌아가요 (철컥 횟수에 같이 셈)
 function checkHole(){if(S.inv>0)return false;for(const o of S.holes)if(Math.hypot(o.x-S.p.x,o.y-S.p.y)<o.r){
  S.caught={t:.9,x:o.x,y:o.y,s:null,hole:true};S.count++;S.p.x=o.x;S.p.y=o.y;sfx.fall();try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}return true}return false}
-function update(dt){
+function update(dt){if(DEV){dt=Math.round(dt*1e5)/1e5;if(rec)rec.push([dt])}   // dev 녹화: 재생과 똑같도록 자릿수를 맞춰요
  S.t+=dt;camY+=(camTarget()-camY)*(1-Math.exp(-6*dt));if(S.won)return;S.time+=dt;
  if(S.caught){S.caught.t-=dt;if(S.caught.t<=0){S.p.x=S.cp.x;S.p.y=S.cp.y;S.caught=null;S.inv=1.3;S.shapes.forEach(s=>s.w=0);sfx.pop()}return}
  if(S.inv>0)S.inv-=dt;
  const kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),ky=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
- let vx=joy.vx+kx,vy=joy.vy+ky;const vl=Math.hypot(vx,vy);if(vl>1){vx/=vl;vy/=vl}
+ let vx=joy.vx+kx,vy=joy.vy+ky;if(DEV){vx=Math.round(vx*1e3)/1e3;vy=Math.round(vy*1e3)/1e3;if(rec)rec[rec.length-1].push(vx,vy)}const vl=Math.hypot(vx,vy);if(vl>1){vx/=vl;vy/=vl}
  const mx=vx*JOY*dt,my=vy*JOY*dt;
  if(mx||my){const l=Math.hypot(mx,my);S.look=[mx/l,my/l];S.moved=true}
  // 자석이 쇠구슬을 끌어당기고, 그 반작용으로 도형이 돈다
@@ -611,11 +614,12 @@ function win(){S.won=true;resumable=false;const st=starsOf(S.count);
  if(lvl<0){show(`<h1>내 판 탈출!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
   <button class="sec" id="re">다시</button><button id="ed">고치기</button><button class="sec" id="mn">판 고르기</button>`);
   on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
+ let recOk=false;if(DEV&&rec){const r=store.get('mm_rec',{});r[NUM(lvl)]={sig:recSig(lvl),f:rec};store.set('mm_rec',r);recOk=!!store.get('mm_rec',{})[NUM(lvl)];rec=null}
  const first=!(best[lvl]>0),before=clears();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best3',best);
  const after=clears(),tier=TIERS.find(t=>t.need>0&&t.need>before&&t.need<=after),m=MAGNETS[lvl];
  const nx=nextLv(lvl),lastLv=nx>=LEVELS.length;if(first&&m)sfx.magnet();if(tier)sfx.unlock();
  const allNow=before<LEVELS.length&&after===LEVELS.length||ONLY.length>0&&lastLv;   // 방금 30판을 모두 깼으면 엔딩 사진으로 (테스트 월드 모드는 마지막 판을 깨면)
- show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
+ show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>${recOk?'<p class="note">📼 이 판 녹화를 저장했어요</p>':''}
  ${first&&m?`<div class="mag"><div class="big">${m.e}</div><b>새 마그넷! ${m.c} · ${m.name}</b><p>${m.d}</p><button class="ok" id="use">이 마그넷으로 굴리기</button></div>`:''}
  ${tier?`<p class="unlock">🛠 나만의 판에서 <b>${tier.what}</b>을(를) 쓸 수 있어요!</p>`:''}
  <button class="sec" id="re">다시</button><button id="nx">${allNow?'🎁 숨겨진 사진 보기':lastLv?'판 고르기':'다음 판'}</button>`);
@@ -643,10 +647,11 @@ function menu(){mode='play';edUI(false);
    `<button data-i="${i}"${isOpen(i)?'':' class="lock" disabled'}>${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):isOpen(i)?'아직':'🔒'}</small></button>`).join('')}</div>`).join('')}
  ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':progBtn()}
  <div class="mb"><button class="ok" id="mg">🧲 마그넷 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><button class="sec" id="help">📖 규칙</button>
- <button class="del" id="tm">${snd.music?'🎵 음악 켬':'🎵 음악 끔'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켬':'🔈 효과음 끔'}</button>${fsBtns()}${c===LEVELS.length||DEV?'<button class="ok" id="end">🖼 숨겨진 사진</button>':''}</div>`);
+ <button class="del" id="tm">${snd.music?'🎵 음악 켬':'🎵 음악 끔'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켬':'🔈 효과음 끔'}</button>${fsBtns()}${c===LEVELS.length||DEV?'<button class="ok" id="end">🖼 숨겨진 사진</button>':''}${DEV?`<button class="del" id="recx">💾 녹화 내보내기 ${Object.keys(store.get('mm_rec',{})).length}</button>`:''}</div>`);
  on('resume',resumeLevel);fsWire(menu);
  on('tm',()=>{initAudio();setSound('music',!snd.music);menu()});on('ts',()=>{initAudio();setSound('sfx',!snd.sfx);menu()});
  card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
+ on('recx',()=>{const b=new Blob([JSON.stringify({v:1,recs:store.get('mm_rec',{})})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='replays.json';a.click()});
  on('help',intro);on('mg',collection);on('my',myBoards);on('back',hide);on('end',ending)}
 let resumable=false;   // 판을 하는 중에 메뉴를 열었을 때만 "계속하기"
 
@@ -795,7 +800,7 @@ function progBtn(){const p=progGet();if(!p)return'';const c=p.cp||[],fl=LEVELS[p
 // 저장된 판을 열고, 저장된 깃발이 지금 판 데이터에도 있으면 그 깃발에서 시작
 function resumeLevel(){const p=progGet();if(!p||!isOpen(p.lv)){menu();return}startLevel(p.lv);
  const c=p.cp||[];if(!LEVELS[p.lv].flags.some(f=>f[0]===c[0]&&f[1]===c[1]))return;
- S.cp={x:c[0],y:c[1]};S.p.x=c[0];S.p.y=c[1];S.flags.forEach(f=>{if(f.y>=c[1])f.on=true});camY=camTarget();progKey=p.lv+','+c[0]+','+c[1]}
+ rec=null;S.cp={x:c[0],y:c[1]};S.p.x=c[0];S.p.y=c[1];S.flags.forEach(f=>{if(f.y>=c[1])f.on=true});camY=camTarget();progKey=p.lv+','+c[0]+','+c[1]}
 
 /* ---------- 루프 ---------- */
 let last=performance.now();

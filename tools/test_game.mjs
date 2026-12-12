@@ -4,6 +4,7 @@
 //  2) 가만히 3초 있어도 안 붙는지
 //  3) 길 찾기: 당기는 힘이 조이스틱보다 약한 칸만 지나서 출구까지 갈 수 있는지 (처음 배치 기준)
 //  4) 자동 플레이: 길을 따라 조이스틱으로 실제로 움직여서 탈출하는지, 몇 번 철컥하는지
+//  ※ 녹화 재생: tools/replays.json(dev 모드 판 고르기의 '💾 녹화 내보내기')에 그 판 녹화가 있으면 봇 대신 사람이 깬 입력을 그대로 다시 돌려 확인해요
 //  ※ 판 하나만: LV=6-3 node tools/test_game.mjs (여러 개는 LV=3-3,6-3)
 //  5) 경사·구멍: 길 찾기와 봇이 경사 힘과 구멍을 고려해요. 테스트 전용 시험 판(게임에는 없음)으로 따로 검사해요
 import fs from 'node:fs';
@@ -27,6 +28,16 @@ win.window = win;
 vm.createContext(win);
 vm.runInContext(code, win);
 const G = win.__game;
+// 사람이 dev 모드에서 깬 녹화 (없으면 빈 칸). 판 지문(sig)이 지금 판과 같을 때만 써요
+const REPLAYS = (() => { try { return JSON.parse(fs.readFileSync(new URL('./replays.json', import.meta.url), 'utf8')).recs || {}; } catch { return {}; } })();
+const sigOf = i => { let h = 5381; const t = JSON.stringify(G.LEVELS[i]); for (let k = 0; k < t.length; k++) h = (h * 33 + t.charCodeAt(k)) >>> 0; return h.toString(36); };   // index.html 의 recSig 와 같은 계산
+// 녹화 재생: 프레임마다 녹화된 dt 와 조이스틱 값을 게임 update() 에 그대로 넣어요
+function replay(i, r) {
+  G.load(i); G.hide(); G.joy.vx = G.joy.vy = 0;
+  for (const fr of r.f) { if (fr.length > 2) { G.joy.vx = fr[1]; G.joy.vy = fr[2]; } G.update(fr[0]); if (G.S.won) break; }
+  G.joy.vx = G.joy.vy = 0;
+  return { won: G.S.won, count: G.S.count, time: G.S.time, y: Math.round(G.S.p.y) };
+}
 const STEP = 4, SAFE = G.PR + 5, MAXPULL = G.JOY * 0.8, HOLE_SAFE = 8;
 
 // 도는 도형이 한 바퀴 돌며 쓸고 가는 원의 반지름 (가장 먼 꼭짓점까지)
@@ -184,8 +195,13 @@ function checkLevel(L, i, tag) {
   // 길 검사: 회전 판은 도는 도형을 돌려서 열었다고 보고 찾아요 (처음엔 닫혀 있는 게 정상)
   G.load(i); const gr = grid(spin.length ? 'open' : undefined), p = path(gr, L.start[0], L.start[1]);
   if (!p) out.push(spin.length ? '길 없음 (도는 도형을 다 열어도 출구까지 안전한 길이 없음)' : '길 없음 (처음 배치에서 출구까지 안전한 길이 없음)');
-  const b = bot(i);
-  console.log(`${out.length ? '✗' : '✓'} ${tag}  길:${p ? '있음' : '없음'}  자동플레이: ${b.won ? '탈출' : '실패 y=' + b.y} 철컥 ${b.count}번 ${b.time.toFixed(1)}초`);
+  // 그 판 녹화가 있고 판이 그대로면 녹화 재생, 아니면 봇이 플레이
+  const r = typeof i === 'number' && REPLAYS[tag.split(' ')[0]], useRec = r && r.sig === sigOf(i);
+  const b = useRec ? replay(i, r) : bot(i);
+  if (useRec && !b.won) out.push('녹화를 재생해도 탈출 못 함 (게임 규칙·수치가 바뀐 듯) → dev 모드에서 이 판을 다시 깨서 녹화해 주세요');
+  if (!useRec && !b.won) out.push(r ? '녹화가 지금 판과 안 맞고(판이 바뀜) 봇도 못 깸 → dev 모드에서 다시 녹화해 주세요' : '봇이 못 깸 → dev 모드에서 이 판을 깨서 녹화해 주세요');
+  console.log(`${out.length ? '✗' : '✓'} ${tag}  길:${p ? '있음' : '없음'}  ${useRec ? '녹화 재생' : '자동플레이'}: ${b.won ? '탈출' : '실패 y=' + b.y} 철컥 ${b.count}번 ${b.time.toFixed(1)}초`);
+  if (!useRec && r && b.won) console.log('   · 참고: 녹화가 지금 판과 안 맞아서(판이 바뀜) 봇으로 확인했어요');
   for (const o of out) console.log('   - ' + o);
   return out.length > 0 || !b.won;
 }
