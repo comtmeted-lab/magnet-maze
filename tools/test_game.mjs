@@ -194,7 +194,9 @@ function checkLevel(L, i, tag) {
   for (const q of [L.start, ...L.flags]) for (const s of S.shapes) { const d = G.nearest(q[0], q[1], s)[0]; if (d < G.PR + 30) out.push(`점 ${q} 이 도형(n${s.n} @${s.x.toFixed(0)},${s.y}) 에 가까움 d=${d.toFixed(1)}`); }
   for (const q of [L.start, ...L.flags]) for (const o of S.holes) { const d = Math.hypot(q[0] - o.x, q[1] - o.y) - o.r; if (d < G.PR + 30) out.push(`점 ${q} 이 구멍(@${o.x},${o.y}) 에 가까움 d=${d.toFixed(1)}`); }
   for (const o of S.slopes) if (!['left', 'right', 'up', 'down'].includes(o.dir)) out.push(`경사(@${o.x},${o.y}) 방향 dir='${o.dir}' 을 모름`);
-  for (let a = 0; a < S.shapes.length; a++) for (let b = a + 1; b < S.shapes.length; b++) if (G.overlap(S.shapes[a], S.shapes[b])) out.push(`도형 ${a},${b} 겹침`);
+  // 십자(8월드): 한 축에 묶여 같은 속도로 도는 막대 둘은 일부러 겹쳐 있어요
+  const tied = (a, b) => a.sp && a.sp === b.sp && a.x === b.x && a.y === b.y;
+  for (let a = 0; a < S.shapes.length; a++) for (let b = a + 1; b < S.shapes.length; b++) if (!tied(S.shapes[a], S.shapes[b]) && G.overlap(S.shapes[a], S.shapes[b])) out.push(`도형 ${a},${b} 겹침`);
   // 회전 판: 도는 도형을 원판으로 보면 길이 없어야 함(돌려야만 지나감), 도는 도형은 이웃에 안 부딪히고 한 바퀴 돌아야 함
   const spin = S.shapes.filter(s => !s.lock);
   if (spin.length) {
@@ -206,7 +208,7 @@ function checkLevel(L, i, tag) {
     }
     for (const s of spin.filter(s => !s.pts)) {
       const a0 = s.ang; let hit = 0;
-      for (let k = 0; k < 72; k++) { s.ang = a0 + k * Math.PI / 36; if (G.S.shapes.some(o => o !== s && G.overlap(s, o))) hit++; }
+      for (let k = 0; k < 72; k++) { s.ang = a0 + k * Math.PI / 36; if (G.S.shapes.some(o => o !== s && !tied(s, o) && G.overlap(s, o))) hit++; }
       s.ang = a0; if (hit) out.push(`도는 도형(@${s.x},${s.y}) 이 한 바퀴 못 돎 (72 각도 중 ${hit}곳에서 부딪힘)`);
     }
   }
