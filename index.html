@@ -207,8 +207,8 @@ function AUTO(L,deg){let k=0;for(const s of L.shapes)if(!s.lock)s.sp=k++%2?-deg:
    gw = 위·아래 벽 틈 폭, open = 기둥 끝과 벽 사이 넘어가는 자리 높이, flip = 좌우 뒤집기 */
 function snake(y0,H,gw,flip=false,open=90){const y1=y0-H,X=x=>flip?W-x:x,o=[...wall(y0,[[X(50),gw]],[4]),...wall(y1,[[X(310),gw]],[4])];
  const col=(x,ya,yb)=>{const n=Math.max(1,Math.round((yb-ya)/48)+1);for(let i=0;i<n;i++)o.push(P(4,X(x),n>1?ya+(yb-ya)*i/(n-1):ya,28))};
- col(120,y1+27+open+20,y0-55);   // 첫 기둥: 아래 벽에 붙고, 위쪽이 열려 있음
- col(240,y1+55,y0-27-open-20);   // 둘째 기둥: 위 벽에 붙고, 아래쪽이 열려 있음
+ col(105,y1+27+open+20,y0-55);   // 첫 기둥: 아래 벽에 붙고, 위쪽이 열려 있음
+ col(255,y1+55,y0-27-open-20);   // 둘째 기둥: 위 벽에 붙고, 아래쪽이 열려 있음
  return o}
 
 /* 판 데이터: h = 판 높이(아래가 시작, 맨 위 가운데가 출구) */
