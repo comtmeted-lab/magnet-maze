@@ -214,6 +214,9 @@ G.LEVELS.forEach((L, i) => {
 });
 console.log(bad ? `\n문제 있는 판 ${bad}개` : '\n모든 판 통과');
 
+// NO_EXTRA=1 이면 시험 판·기믹 검사를 건너뛰어요 (tools/test_par.mjs 가 판마다 따로 돌릴 때 같은 검사를 되풀이하지 않게)
+let tbad = 0;
+if (!process.env.NO_EXTRA) {
 /* ---------- 시험 판: 경사·구멍 동작 확인용. 테스트 안에서만 쓰고 게임 LEVELS 에는 없음 ---------- */
 const sq = (x, y, r = 34) => ({ n: 4, x, y, r, a: 45, lock: 1 }), hx = (x, y, r = 34) => ({ n: 6, x, y, r, a: 0, lock: 1 });
 const TEST_LEVELS = [
@@ -229,7 +232,6 @@ const TEST_LEVELS = [
     slopes: [{ x: 160, y: 330, w: 200, h: 100, dir: 'left' }] },    // 구멍 쪽으로 미는 경사
 ];
 console.log('\n── 시험 판 (테스트 전용, 게임에는 없음) ──');
-let tbad = 0;
 TEST_LEVELS.forEach((L, i) => {
   G.joy.vx = G.joy.vy = 0;   // 앞 판 봇이 남긴 조이스틱 값을 지움 ("가만히" 검사가 진짜 가만히 있도록)
   if (checkLevel(L, L, `시험-${i + 1} ${L.name} (h=${L.h}, 도형 ${L.shapes.length}개, 경사 ${(L.slopes || []).length}개, 구멍 ${(L.holes || []).length}개)`)) tbad++;
@@ -286,4 +288,5 @@ const unit = [];
 }
 for (const [ok, msg] of unit) { console.log(`${ok ? '✓' : '✗'} 기믹 검사: ${msg}`); if (!ok) tbad++; }
 console.log(tbad ? `\n시험 판·기믹 검사 문제 ${tbad}개` : '\n시험 판·기믹 검사 모두 통과');
+}
 process.exitCode = bad || tbad ? 1 : 0;
