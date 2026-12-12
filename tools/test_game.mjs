@@ -9,6 +9,9 @@
 //  5) 경사·구멍: 길 찾기와 봇이 경사 힘과 구멍을 고려해요. 테스트 전용 시험 판(게임에는 없음)으로 따로 검사해요
 import fs from 'node:fs';
 import vm from 'node:vm';
+import os from 'node:os';
+import npath from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const file = process.argv[2] || new URL('../index.html', import.meta.url);
 const html = fs.readFileSync(file, 'utf8');
@@ -38,6 +41,22 @@ function replay(i, r) {
   G.joy.vx = G.joy.vy = 0;
   return { won: G.S.won, count: G.S.count, time: G.S.time, y: Math.round(G.S.p.y) };
 }
+// 녹화 재생은 헤드리스 Chrome에서 해요: Chrome과 Node는 Math.sin·cos·exp 끝자리가 달라서, 막대가 많이 도는 판은 Node 재생이 녹화와 어긋나요
+// (Chrome 업데이트로 수학 계산이 바뀌면 그 판은 '재생해도 탈출 못 함'이 뜨니 dev 모드에서 다시 녹화해요). Chrome이 없으면 Node로 재생해요
+const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  npath.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'), 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(p => p && fs.existsSync(p))[0];
+function chromeReplays(jobs) {   // jobs: [{key, i, f}] → { key: {won,count,time,y} } (실패하면 빈 칸)
+  if (!CHROME || !jobs.length) return {};
+  const dir = fs.mkdtempSync(npath.join(os.tmpdir(), 'mm-replay-')), page = npath.join(dir, 'replay.html');
+  const js = `const __J=${JSON.stringify(jobs)};addEventListener('load',()=>setTimeout(()=>{const G=window.__game,o={};for(const j of __J){G.load(j.i);G.hide();G.joy.vx=G.joy.vy=0;for(const fr of j.f){if(fr.length>2){G.joy.vx=fr[1];G.joy.vy=fr[2]}G.update(fr[0]);if(G.S.won)break}G.joy.vx=G.joy.vy=0;o[j.key]={won:G.S.won,count:G.S.count,time:G.S.time,y:Math.round(G.S.p.y)}}const p=document.createElement('pre');p.id='REPLAY_OUT';p.textContent=JSON.stringify(o);document.body.appendChild(p)},300))`;
+  fs.writeFileSync(page, html.replace('</body>', `<script>${js}</script></body>`));
+  const r = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--mute-audio', `--user-data-dir=${npath.join(dir, 'prof')}`, '--virtual-time-budget=20000', '--dump-dom', 'file:///' + page.replace(/\\/g, '/')], { encoding: 'utf8', timeout: 180000, maxBuffer: 1 << 26 });
+  const m = (r.stdout || '').match(/<pre id="REPLAY_OUT">([^<]*)<\/pre>/);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  try { return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : {}; } catch { return {}; }
+}
+let CHROME_RES = {};
 const STEP = 4, SAFE = G.PR + 5, MAXPULL = G.JOY * 0.8, HOLE_SAFE = 8;
 
 // 도는 도형이 한 바퀴 돌며 쓸고 가는 원의 반지름 (가장 먼 꼭짓점까지)
@@ -197,16 +216,18 @@ function checkLevel(L, i, tag) {
   if (!p) out.push(spin.length ? '길 없음 (도는 도형을 다 열어도 출구까지 안전한 길이 없음)' : '길 없음 (처음 배치에서 출구까지 안전한 길이 없음)');
   // 그 판 녹화가 있고 판이 그대로면 녹화 재생, 아니면 봇이 플레이
   const r = typeof i === 'number' && REPLAYS[tag.split(' ')[0]], useRec = r && r.sig === sigOf(i);
-  const b = useRec ? replay(i, r) : bot(i);
+  const cr = useRec && CHROME_RES[tag.split(' ')[0]], b = cr || (useRec ? replay(i, r) : bot(i));
   if (useRec && !b.won) out.push('녹화를 재생해도 탈출 못 함 (게임 규칙·수치가 바뀐 듯) → dev 모드에서 이 판을 다시 깨서 녹화해 주세요');
   if (!useRec && !b.won) out.push(r ? '녹화가 지금 판과 안 맞고(판이 바뀜) 봇도 못 깸 → dev 모드에서 다시 녹화해 주세요' : '봇이 못 깸 → dev 모드에서 이 판을 깨서 녹화해 주세요');
-  console.log(`${out.length ? '✗' : '✓'} ${tag}  길:${p ? '있음' : '없음'}  ${useRec ? '녹화 재생' : '자동플레이'}: ${b.won ? '탈출' : '실패 y=' + b.y} 철컥 ${b.count}번 ${b.time.toFixed(1)}초`);
+  console.log(`${out.length ? '✗' : '✓'} ${tag}  길:${p ? '있음' : '없음'}  ${useRec ? (cr ? '녹화 재생(Chrome)' : '녹화 재생(Node)') : '자동플레이'}: ${b.won ? '탈출' : '실패 y=' + b.y} 철컥 ${b.count}번 ${b.time.toFixed(1)}초`);
   if (!useRec && r && b.won) console.log('   · 참고: 녹화가 지금 판과 안 맞아서(판이 바뀜) 봇으로 확인했어요');
   for (const o of out) console.log('   - ' + o);
   return out.length > 0 || !b.won;
 }
 
 let bad = 0;
+const tagKey = i => `${G.LEVELS[i].w}-${G.LEVELS.slice(0, i + 1).filter(o => o.w === G.LEVELS[i].w).length}`;
+CHROME_RES = chromeReplays(G.LEVELS.map((L, i) => ({ key: tagKey(i), i })).filter(j => (!process.env.LV || process.env.LV.split(',').includes(j.key)) && REPLAYS[j.key] && REPLAYS[j.key].sig === sigOf(j.i)).map(j => ({ ...j, f: REPLAYS[j.key].f })));
 G.LEVELS.forEach((L, i) => {
   const tag = `${L.w}-${G.LEVELS.slice(0, i + 1).filter(o => o.w === L.w).length} ${L.name} (h=${L.h}, 도형 ${L.shapes.length}개)`;
   if (process.env.LV && !process.env.LV.split(',').includes(tag.split(' ')[0])) return;
