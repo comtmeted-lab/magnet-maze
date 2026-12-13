@@ -11,7 +11,7 @@
 
 | 파일 | 내용 | 상태 |
 |---|---|---|
-| `index.html` | **본판.** 월드 1~12, 60판, 마그넷 60개, 엔딩 사진(30판 기준), 녹화 재생, 터치 반응 곡선 | **12/13 `w7-12.html`을 합침.** 공개 주소에는 아직 합치기 전(1~6월드)만 올라가 있음 |
+| `index.html` | **본판.** 월드 1~12, 60판, 마그넷 60개, 엔딩 사진(30판 기준), 녹화 재생, 터치 반응 곡선 | **12/13 `w7-12.html`을 합침.** **12/13 공개 주소에 올림**(60판) |
 | `w7-12.html` | 합치기 전 월드 7~12 작업 사본 | 더 이상 고치지 않음. 지울지는 사용자가 정함 |
 | `w7-sample.html` | `w7-12.html` + 중력 문 샘플 판 1개 | 13월드 이후용 보관. 손대지 않음 |
 | `dev.html`, `dev36.html` | `index.html?dev`, `?dev&w=3,6`로 넘겨 주는 로컬 입구 | `.gitignore`, PC 전용 |
@@ -35,7 +35,7 @@
 1. ~~**본판에 합치기**~~ → 12/13 완료(1-1). `w7-12.html`을 지울지는 사용자가 정해요.
 2. **12-3·12-5 녹화 (사용자):** `node tools/serve.mjs` → `http://localhost:5173/index.html?dev&w=12`에서 두 판을 **처음부터** 깨고, 판 고르기의 "💾 녹화 내보내기"로 받은 `replays.json`을 `tools/replays.json`에 넣어요(기존 6-3·6-5 녹화도 그 파일에 같이 들어 있어요).
 3. **60판 전체 검사:** 녹화를 넣은 뒤 `LV=12-3,12-5 node tools/test_par.mjs`로 두 판만 확인하면 exit 0이 돼요.
-4. **GitHub에 올리기:** 올리기 전에 상품명이 남은 예전 커밋 기록을 정리(force push)할지 먼저 정해요(9-2 참고).
+4. ~~**GitHub에 올리기**~~ → 12/13 완료. 예전 기록의 상품명 정리, 본판만 공개(9-2).
 5. **60판 엔딩:** 지금 엔딩 사진은 1~6월드 30판(`ENDN`, `clears30()`)을 다 깼을 때만 나와요. 60판을 다 깼을 때 무엇을 보여 줄지 정해요.
 6. **휴대폰 확인 (사용자):** **터치 반응 곡선 손맛(5장, 좁은 길이 쉬워졌는지)**, 엔딩 사진 9초 애니메이션, 작은 메뉴 버튼(13px), '이전·다음' 버튼, PWA(전체 화면·홈 화면 아이콘·이어 하기), 소리 크기.
 7. **판별 최고 기록 시간 (사용자 결정, 아직 안 함):** 탈출 카드에 이미 `${Math.round(S.time)}초`가 나와요. 판별 최고 시간을 새 저장값(예: `mm_time`)에 따로 저장해서 "최고 기록 ○초 / 새 기록!"을 보여 줘요. 별 기준(철컥 횟수)과 `mm_best3` 형식은 그대로. 별 3개 받은 판도 다시 할 이유를 만드는 게 목적(Magnetiball 참고).
@@ -195,14 +195,28 @@ PC 로컬 파일(file://)에서는 `dev.html`과 `index.html`이 저장값을 �
 
 ### 9-1. 주소
 
-- 플레이 주소: https://comtmeted-lab.github.io/magnet-maze/ (저장소 `comtmeted-lab/magnet-maze`, Pages는 `main` / root, 푸시 후 약 1분 뒤 반영). 지금은 **1~6월드만** 올라가 있어요(커밋 `96541ed`).
+- 플레이 주소: https://comtmeted-lab.github.io/magnet-maze/ (저장소 `comtmeted-lab/magnet-maze`, Pages는 `main` / root, 푸시 후 약 1분 뒤 반영). 12/13부터 **1~12월드(60판)** 가 올라가 있어요. `w7-12.html`·`w7-sample.html`은 공개하지 않아요.
 - claude.ai 아티팩트 링크는 틀 안에서 돌아서 전체 화면·마이크가 막힐 수 있으니 테스트용으로 쓰지 않아요.
 - 공개 `index.html`에도 `?dev` 처리 코드가 있어서, 주소에 `?dev`를 붙이면 모든 판이 열려요(사용자가 알고 그대로 둠).
 
 ### 9-2. GitHub 올리는 방법
 
-- 로컬 `main`에는 7~12월드 커밋이 있어서 GitHub보다 앞서 있어요. 1~6월드만 올릴 때는 임시 작업 폴더에서 GitHub `main` 위에 1~6월드 파일만 커밋해 올리고, 그 커밋을 로컬 `main`에 합쳐요(내용 변화 없음).
-- 7~12월드를 합친 뒤에는 그냥 올리면 돼요. **그 전에** 상품명이 남은 예전 커밋 기록을 정리(force push)할지 사용자에게 먼저 물어요.
+- **12/13 사용자 결정:** 예전 기록에 남은 상품명을 정리하고(force push), `w7-12.html`·`w7-sample.html`은 공개하지 않고 본판만 올려요.
+- 그래서 **GitHub `main`은 로컬 `main`을 걸러서 만든 공개용 사본**이에요(로컬 `main`은 그대로). 거르는 내용: 기록 전체에서 `w7-12.html`·`w7-sample.html`을 빼고, `HANDOFF.md`의 상품명을 "자석 블록 장난감"으로 바꾸고, 그래서 비게 된 커밋은 없앰. 커밋 번호는 로컬과 달라요.
+- 다음에 올릴 때도 같은 방법으로 공개용 브랜치 `publish`를 다시 만들어 올려요(같은 커밋은 같은 번호로 나와서 보통 그냥 이어 붙어요):
+
+  ```bash
+  eval "$(grep '^PAT=' .git/hooks/pre-commit)"; export PAT
+  git branch -f publish main
+  git filter-branch -f --prune-empty --index-filter '
+    git rm -q --cached --ignore-unmatch w7-12.html w7-sample.html
+    if git cat-file -e :HANDOFF.md 2>/dev/null; then
+      h=$(git show :HANDOFF.md | sed -E "s/$PAT/자석 블록 장난감/gI" | git hash-object -w --stdin)
+      git update-index --cacheinfo 100644,$h,HANDOFF.md
+    fi' publish
+  git push origin publish:main        # 처음(12/13)만 --force-with-lease
+  ```
+
 - 로컬 `.git/hooks/pre-commit`이 상품명이 든 커밋을 막아요(GitHub에는 안 올라감).
 
 ### 9-3. 기기별 전체 화면 (PWA)
@@ -261,5 +275,5 @@ PC 로컬 파일(file://)에서는 `dev.html`과 `index.html`이 저장값을 �
 ## 13. Claude Code 사용 메모
 
 - PC: 이 폴더에서 Claude Code 시작. 시작하면 `CLAUDE.md`를 먼저 읽어요.
-- 휴대폰: Claude 앱의 Claude Code에서 GitHub 저장소를 골라 작업(클라우드). 결과는 커밋으로 받고, 플레이는 Pages 주소로. 단, 클라우드에는 GitHub에 올라간 1~6월드만 있어요.
+- 휴대폰: Claude 앱의 Claude Code에서 GitHub 저장소를 골라 작업(클라우드). 결과는 커밋으로 받고, 플레이는 Pages 주소로. 단, 클라우드(GitHub)에는 `w7-12.html`·`w7-sample.html`이 없고 커밋 번호가 로컬과 달라요(9-2). 클라우드 작업 결과는 로컬 `main`에 직접 합치지 말고 내용만 옮겨요.
 - 같은 파일(`update()`, 판 데이터, 테스트 `grid()`)을 고치는 일은 세션을 나눠도 동시에 하지 말고 순서대로 해요.
