@@ -194,7 +194,14 @@ function course(w,name,tip,sp,toks){const n=toks.length,h=380+(n-1)*sp,shapes=[]
  return{w,name,tip,h,start:[180,h-50],flags,shapes}}
 /* 경사 판 짓기: course 와 같고, sl=[[j,방향,x,폭]] 은 j번째 줄과 그다음 줄 사이의 경사 구역 (x,폭 생략하면 판 전체 폭).
    깃발 자리(j=2,5,8..)는 피해요. 방향은 'left','right','up','down' */
-function slopeCourse(w,name,tip,sp,toks,sl){const L=course(w,name,tip,sp,toks),ry=j=>L.h-220-j*sp;
+// 경사 뒤 문 규칙(12/13): 경사 바로 다음 줄('g'·'G')의 문 틈은 SLOPE_GAP 보다 좁게 만들지 않아요. 'G' 는 가운데 도형 자리(80)를 남기려고 두 틈을 바깥으로 밀어요
+const SLOPE_GAP=120;
+function slopeGate(t){const a=t.split(' '),v=a.slice(1).map(Number);
+ if(a[0]==='g')return`g ${v[0]} ${Math.max(v[1],SLOPE_GAP)}`;
+ if(a[0]==='G'){const g=Math.max(v[2],SLOPE_GAP);return`G ${Math.min(v[0],140-g/2)} ${Math.max(v[1],220+g/2)} ${g}`}
+ return t}
+function slopeCourse(w,name,tip,sp,toks,sl){const wide=new Set(sl.map(s=>s[0]+1));toks=toks.map((t,j)=>wide.has(j)?slopeGate(t):t);
+ const L=course(w,name,tip,sp,toks),ry=j=>L.h-220-j*sp;
  L.slopes=sl.map(([j,dir,x=0,ww=W])=>({x,y:ry(j+1)+40,w:ww,h:sp-80,dir}));return L}
 /* 구멍 판 짓기: slopeCourse 와 같고, hl=[[j,x,r]] 은 j번째 줄 높이(0.5면 두 줄 사이)의 x 자리에 반지름 r 구멍.
    벽 쪽에 구멍을 두면 벽에 붙어 피해 가는 길이 막혀요. 깃발 자리(j=2.5,5.5,8.5..)는 피해요 */
@@ -649,7 +656,7 @@ function menu(){mode='play';edUI(false);
    `<button data-i="${i}"${isOpen(i)?'':' class="lock" disabled'}>${NUM(i)}<small>${best[i]?'★'.repeat(best[i]):isOpen(i)?'아직':'🔒'}</small></button>`).join('')}</div>`).join('')}
  ${resumable&&S&&!S.won?'<button class="sec" id="back">계속하기</button>':progBtn()}
  <div class="mb"><button class="ok" id="mg">🧲 마그넷 ${mg}/${MAGNETS.length}</button><button id="my">🛠 나만의 판</button><button class="sec" id="help">📖 규칙</button>
- <button class="del" id="tm">${snd.music?'🎵 음악 켬':'🎵 음악 끔'}</button><button class="del" id="ts">${snd.sfx?'🔊 효과음 켬':'🔈 효과음 끔'}</button>${fsBtns()}${c===LEVELS.length||DEV?'<button class="ok" id="end">🖼 숨겨진 사진</button>':''}${DEV?`<button class="del" id="recx">💾 녹화 내보내기 ${Object.keys(store.get('mm_rec',{})).length}</button>`:''}</div>`);
+ <button class="${snd.music?'ok':'del'}" id="tm">${snd.music?'🎵 음악 켬':'🎵 음악 끔'}</button><button class="${snd.sfx?'ok':'del'}" id="ts">${snd.sfx?'🔊 효과음 켬':'🔈 효과음 끔'}</button>${fsBtns()}${c===LEVELS.length||DEV?'<button class="ok" id="end">🖼 숨겨진 사진</button>':''}${DEV?`<button class="del" id="recx">💾 녹화 내보내기 ${Object.keys(store.get('mm_rec',{})).length}</button>`:''}</div>`);
  on('resume',resumeLevel);fsWire(menu);
  on('tm',()=>{initAudio();setSound('music',!snd.music);menu()});on('ts',()=>{initAudio();setSound('sfx',!snd.sfx);menu()});
  card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
@@ -773,7 +780,7 @@ const FS_CAN=!!(DE&&(DE.requestFullscreen||DE.webkitRequestFullscreen))&&documen
 const IPHONE=/iPhone|iPod/.test(NAV.userAgent||'');
 const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 // 카드에 넣을 전체 화면 버튼 (전체 화면 중이면 "끄기")
-function fsBtns(){if(fsOn())return'<button class="del" id="fsOff">⛶ 전체 화면 끄기</button>';if(STANDALONE)return'';
+function fsBtns(){if(fsOn())return'<button class="ok" id="fsOff">⛶ 전체 화면 끄기</button>';if(STANDALONE)return'';
  if(FS_CAN)return'<button class="del" id="fsGo">⛶ 전체 화면</button>';return IPHONE?'<button class="del" id="fsIos">📱 홈 화면에 추가</button>':''}
 function fsWire(back){on('fsGo',()=>fsEnter(back));on('fsOff',()=>fsExit(back));on('fsIos',()=>iosCard(back))}
 // 전체 화면 들어가기 + 되는 기기에서는 세로 고정

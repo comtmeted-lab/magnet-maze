@@ -194,6 +194,15 @@ function checkLevel(L, i, tag) {
   for (const q of [L.start, ...L.flags]) for (const s of S.shapes) { const d = G.nearest(q[0], q[1], s)[0]; if (d < G.PR + 30) out.push(`점 ${q} 이 도형(n${s.n} @${s.x.toFixed(0)},${s.y}) 에 가까움 d=${d.toFixed(1)}`); }
   for (const q of [L.start, ...L.flags]) for (const o of S.holes) { const d = Math.hypot(q[0] - o.x, q[1] - o.y) - o.r; if (d < G.PR + 30) out.push(`점 ${q} 이 구멍(@${o.x},${o.y}) 에 가까움 d=${d.toFixed(1)}`); }
   for (const o of S.slopes) if (!['left', 'right', 'up', 'down'].includes(o.dir)) out.push(`경사(@${o.x},${o.y}) 방향 dir='${o.dir}' 을 모름`);
+  // 경사 뒤 문 규칙(CLAUDE.md): 경사 띠 바로 위(60 안) 고정 도형 줄의 문 틈(60 이상 빈칸. 벽 도형 사이 좁은 틈은 문이 아님)은 모두 120 이상.
+  // 도는 도형·쪽문이 있는 줄, 도형 하나뿐인 기둥 줄('p')은 문이 아니라서 빼요
+  for (const o of S.slopes) {
+    const ry = Math.max(-1, ...S.shapes.map(s => s.y).filter(y => y < o.y && o.y - y <= 60)); if (ry < 0) continue;
+    const row = S.shapes.filter(s => Math.abs(s.y - ry) < 1); if (row.length < 2 || row.some(s => !s.lock || s.pts)) continue;
+    let run = 0; const gaps = [];
+    for (let x = 0; x <= G.W + 1; x++) { const fr = x <= G.W && row.every(s => G.nearest(x, ry, s)[0] > 0.5); if (fr) run++; else { if (run >= 60) gaps.push(run); run = 0; } }
+    for (const gw of gaps) if (gw < 119) out.push(`경사(@y${o.y}) 바로 다음 문(y${ry}) 틈 ${gw} < 120 (경사 뒤 문 규칙)`);
+  }
   // 십자(8월드): 한 축에 묶여 같은 속도로 도는 막대 둘은 일부러 겹쳐 있어요
   const tied = (a, b) => a.sp && a.sp === b.sp && a.x === b.x && a.y === b.y;
   for (let a = 0; a < S.shapes.length; a++) for (let b = a + 1; b < S.shapes.length; b++) if (!tied(S.shapes[a], S.shapes[b]) && G.overlap(S.shapes[a], S.shapes[b])) out.push(`도형 ${a},${b} 겹침`);
