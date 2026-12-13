@@ -387,18 +387,20 @@ function camTarget(){return Math.max(-70,Math.min(S.h-VH+30,S.p.y-VH*0.36))}
 const title=()=>lvl<0?`내 판 · ${cur.name}`:`${NUM(lvl)} ${cur.name}`;
 
 /* ---------- 입력: 투명 조이스틱 (누른 자리에 생김) ---------- */
-const joy={id:null,bx:0,by:0,kx:0,ky:0,vx:0,vy:0};
+const joy={id:null,bx:0,by:0,kx:0,ky:0,vx:0,vy:0,touch:false};
 const keys={};
 function toS(e){return[(e.clientX-ox)/scale,(e.clientY-oy)/scale]}   // 화면 논리 좌표
 const BTN={menu:[8,10,40,32],restart:[W-48,10,40,32]};
 function hit(b,x,y){return x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3]}
+// 휴대폰 터치 조이스틱 반응 곡선: 조금 밀면 아주 천천히, 끝까지 밀면 지금처럼 최고 속도 (마우스·키보드는 곧은 비례 그대로)
+const TCURVE=1.8;
 function joySet(x,y){let dx=x-joy.bx,dy=y-joy.by;const l=Math.hypot(dx,dy);if(l>JR){dx*=JR/l;dy*=JR/l}joy.kx=dx;joy.ky=dy;
- const m=Math.min(1,l/JR);if(m<0.12){joy.vx=joy.vy=0}else{const k=(m-0.12)/0.88/(l||1);joy.vx=(x-joy.bx)*k;joy.vy=(y-joy.by)*k;const vl=Math.hypot(joy.vx,joy.vy);if(vl>1){joy.vx/=vl;joy.vy/=vl}}}
+ const m=Math.min(1,l/JR);if(m<0.12){joy.vx=joy.vy=0}else{const k=(joy.touch?Math.pow((m-0.12)/0.88,TCURVE):(m-0.12)/0.88)/(l||1);joy.vx=(x-joy.bx)*k;joy.vy=(y-joy.by)*k;const vl=Math.hypot(joy.vx,joy.vy);if(vl>1){joy.vx/=vl;joy.vy/=vl}}}
 cv.addEventListener('pointerdown',e=>{initAudio();const[x,y]=toS(e);
  if(mode==='edit'){edDown(e,x,y);return}
  if(paused)return;
  if(hit(BTN.menu,x,y)){menu();return}if(hit(BTN.restart,x,y)){load(lvl<0?cur:lvl);return}
- if(joy.id===null){joy.id=e.pointerId;joy.bx=x;joy.by=y;joySet(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
+ if(joy.id===null){joy.id=e.pointerId;joy.touch=e.pointerType==='touch';joy.bx=x;joy.by=y;joySet(x,y);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
 cv.addEventListener('pointermove',e=>{const[x,y]=toS(e);if(mode==='edit'){edMove(e,x,y);return}if(e.pointerId!==joy.id)return;joySet(x,y)});
 const up=e=>{if(mode==='edit'){const[x,y]=toS(e);edUp(e,x,y);return}if(e.pointerId===joy.id){joy.id=null;joy.vx=joy.vy=0}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
