@@ -28,7 +28,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 #ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(12,15,32,.62);padding:16px;z-index:3}
 #ov.hide{display:none}
 /* 노치·홈 막대 여백: 게임 판은 안전 영역 안에만, 카드도 안쪽으로 */
-#c{top:env(safe-area-inset-top,0px);height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+#c{top:env(safe-area-inset-top,0px);height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 #ov{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .ios{text-align:left;font-size:15px;line-height:1.6;margin:10px 0;padding-left:22px}
 .card{background:#fff8ec;color:#26243a;border-radius:22px;padding:22px 18px 20px;width:min(100%,350px);max-height:100%;overflow:auto;text-align:center;box-shadow:0 7px 0 #c8b391}
@@ -453,6 +453,7 @@ const $=id=>document.getElementById(id);
 let scale=1,ox=0,VH=640,dpr=1,lvl=0,cur=LEVELS[0],S=null,paused=true,camY=0,mode='play';
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get('mm_best3',[]);            // 판별 최고 별 (0 = 아직)
+let bestT=store.get('mm_time',[]);            // 판별 최고 기록 시간 (초, 0.1초 단위, 비면 아직)
 let skin=store.get('mm_ball',-1);             // -1 = 쇠구슬, 0~19 = 마그넷
 let customs=store.get('mm_custom',[]);        // 나만의 판 목록
 const clears=()=>LEVELS.reduce((a,_,i)=>a+(best[i]>0?1:0),0);
@@ -746,6 +747,9 @@ function hud(){
  g.fillStyle='#fff8ec';g.font='19px Jua, sans-serif';g.textAlign='center';g.textBaseline='middle';
  g.fillText(title(),W/2,20,W-120);
  g.font='13px Jua, sans-serif';g.fillStyle='rgba(255,248,236,.7)';g.fillText(`철컥 ${S.count}번`,W/2,40);
+ // 둘째 줄 왼쪽 = 판별 최고 기록(노랑), 오른쪽 = 지금 시간 (최고 기록을 넘으면 흐린 회색)
+ const bt=lvl>=0?bestT[lvl]:0,tm=Math.floor(S.time*10)/10;if(lvl>=0){g.textAlign='left';g.fillStyle='#ffd166';g.fillText(`최고 ${bt>0?bt.toFixed(1)+'초':'--'}`,56,40)}
+ g.textAlign='right';g.fillStyle=bt>0&&tm>bt?'rgba(255,248,236,.4)':'#fff8ec';g.fillText(`${tm.toFixed(1)}초`,W-56,40);g.textAlign='center';
  for(const[k,b]of Object.entries(BTN)){rr(...b,10);g.fillStyle='#2c3460';g.fill();g.fillStyle='#fff8ec';g.font='18px Jua, sans-serif';g.fillText(k==='menu'?'☰':'↺',b[0]+b[2]/2,b[1]+b[3]/2+1)}
 }
 
@@ -771,10 +775,12 @@ function win(){S.won=true;resumable=false;const st=starsOf(S.count);
   on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
  let recOk=false;if(DEV&&rec){const r=store.get('mm_rec',{});r[NUM(lvl)]={sig:recSig(lvl),f:rec};store.set('mm_rec',r);recOk=!!store.get('mm_rec',{})[NUM(lvl)];rec=null}
  const first=!(best[lvl]>0),before=clears(),b30=clears30();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best3',best);
+ const tm=Math.floor(S.time*10)/10,oldT=bestT[lvl],newRec=!(oldT>0)||tm<oldT;if(newRec){bestT[lvl]=tm;store.set('mm_time',bestT)}   // 최고 기록 시간
  const after=clears(),tier=TIERS.find(t=>t.need>0&&t.need>before&&t.need<=after),m=MAGNETS[lvl];
  const nx=nextLv(lvl),lastLv=nx>=LEVELS.length;if(first&&m)sfx.magnet();if(tier)sfx.unlock();
  const allNow=b30<ENDN&&clears30()===ENDN||ONLY.length>0&&lastLv;   // 방금 30판을 모두 깼으면 엔딩 사진으로 (테스트 월드 모드는 마지막 판을 깨면)
- show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>${recOk?'<p class="note">📼 이 판 녹화를 저장했어요</p>':''}
+ show(`<h1>탈출 성공!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${tm.toFixed(1)}초</p>
+ <p class="note">${!(oldT>0)?'⏱ 첫 기록!':newRec?`🎉 새 기록! (전 기록 ${oldT.toFixed(1)}초)`:`⏱ 최고 기록 ${oldT.toFixed(1)}초`}</p>${recOk?'<p class="note">📼 이 판 녹화를 저장했어요</p>':''}
  ${first&&m?`<div class="mag"><div class="big">${m.e}</div><b>새 마그넷! ${m.c} · ${m.name}</b><p>${m.d}</p><button class="ok" id="use">이 마그넷으로 굴리기</button></div>`:''}
  ${tier?`<p class="unlock">🛠 나만의 판에서 <b>${tier.what}</b>을(를) 쓸 수 있어요!</p>`:''}
  <button class="sec" id="re">다시</button><button id="nx">${allNow?'🎁 숨겨진 사진 보기':lastLv?'판 고르기':'다음 판'}</button>`);
