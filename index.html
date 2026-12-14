@@ -476,6 +476,7 @@ let oy=0;   // 캔버스 위쪽이 화면에서 내려온 거리 (노치 여백)
 function resize(){dpr=window.devicePixelRatio||1;const rc=cv.getBoundingClientRect?cv.getBoundingClientRect():{},vw=rc.width||innerWidth,vh=rc.height||innerHeight;oy=rc.top||0;cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
  scale=Math.min(vw/W,vh/480);ox=(vw-W*scale)/2;VH=vh/scale}
 addEventListener('resize',resize);resize();
+if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe(cv);   // 캔버스 크기가 신호 없이 바뀌어도(아이폰 홈 화면 앱) 다시 재서 그림이 눌리거나 터치가 어긋나지 않게
 
 /* ---------- 도형 수학 ---------- */
 // 꼭짓점: 정다각형을 세로로 k배 눌러(k=1이면 그대로) ph도 돌린 뒤, 도형 각도 ang만큼 돌려요. 막대·마름모·긴 세모가 이렇게 만들어져요
@@ -760,9 +761,12 @@ const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
 function starsOf(c){return c===0?3:c<=2?2:1}
 function starHtml(n){return [0,1,2].map(i=>i<n?'★':'<span class="off">★</span>').join('')}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 임시 진단(12/14): 아이폰 화면 크기 숫자. 확인이 끝나면 이 함수와 규칙 카드의 진단 줄을 지워요
+function diagTxt(){try{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:1px;height:100dvh;box-sizing:content-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(d);
+ const c=getComputedStyle(d),r=cv.getBoundingClientRect(),t=`진단: 화면 ${screen.width}×${screen.height} · 창 ${innerWidth}×${innerHeight} · vv ${window.visualViewport?Math.round(visualViewport.height):'-'} · dvh ${Math.round(parseFloat(c.height))} · 안전 ${parseFloat(c.paddingTop)}/${parseFloat(c.paddingBottom)} · 캔버스 ${Math.round(r.top)}+${Math.round(r.height)} · 그림 ${Math.round(cv.height/dpr)} · 앱 ${STANDALONE?1:0}`;d.remove();return t}catch(e){return'진단: 오류'}}
 function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위의 도형들이 쇠구슬을 끌어당겨요. 붙지 않게 피해서 맨 위 출구로 나가요!</p>
  <div class="how"><b>움직이기</b><span>화면 아무 데나 누르고 끌면 조이스틱이 생겨요. 끄는 쪽으로 계속 굴러가요.</span><b>자석</b><span>도형 가장자리의 점이 자석이에요. 가까울수록 세게 당겨요.</span><b>회전</b><span>가운데 흰 점 도형은 끌어당기는 힘에 빙글 돌아요. 길을 바꿀 수 있어요.</span><b>철컥</b><span>붙어도 괜찮아요. 시작점이나 깃발에서 다시 해요.</span><b>마그넷</b><span>판을 깰 때마다 세계 여러 나라 기념품 마그넷을 얻어요. 쇠구슬 대신 굴릴 수 있어요.</span><b>나만의 판</b><span>내가 직접 판을 만들어요. 판을 5개 깰 때마다 쓸 수 있는 자석이 늘어나요.</span></div>
- ${progBtn()}<button id="go">시작하기</button><br>${fsBtns()}<p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
+ ${progBtn()}<button id="go">시작하기</button><br>${fsBtns()}<p class="note">PC에서는 방향키나 WASD로도 움직여요.</p><p class="note" style="font-size:11px;opacity:.6">${diagTxt()}</p>`);
  on('go',()=>{initAudio();menu()});on('resume',()=>{initAudio();resumeLevel()});fsWire(intro)}
 // 판 고르기 쪽: 0 = 월드 1~6, 1 = 월드 7~12. 6-5를 깨면 '이전'·'다음' 버튼으로 오가요. 판을 시작하면 그 판이 있는 쪽을 기억해요
 let mpage=0;
@@ -932,6 +936,8 @@ const DE=document.documentElement,NAV=window.navigator||{};
 const STANDALONE=NAV.standalone===true||!!(window.matchMedia&&window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
 const FS_CAN=!!(DE&&(DE.requestFullscreen||DE.webkitRequestFullscreen))&&document.fullscreenEnabled!==false&&document.webkitFullscreenEnabled!==false;
 const IPHONE=/iPhone|iPod/.test(NAV.userAgent||'');
+// 아이폰 홈 화면 앱은 화면 높이를 상태 표시줄만큼 짧게 알려 줘요 → 주소창이 없으니 기기 화면 높이로 맞춰요
+if(STANDALONE&&IPHONE&&screen.height>innerHeight+20)cv.style.height=`calc(${screen.height}px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))`;
 const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 // 카드에 넣을 전체 화면 버튼 (전체 화면 중이면 "끄기")
 // 게임 종료: 웹은 창을 스스로 닫을 수 없어서 소리를 멈추고 전체 화면을 끈 뒤 처음 화면으로 (진행은 깃발마다 저장돼서 '이어 하기'로 돌아와요)
