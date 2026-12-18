@@ -83,6 +83,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .ed .nm{flex:1;background:transparent;border-color:transparent;font-size:17px;overflow:hidden;white-space:nowrap}
 .ed .go{background:#35c278;border-color:#7fe0a8}
 .ed .tip{font-size:13px;color:rgba(255,248,236,.75)}
+.ed .row .br{flex-basis:100%;height:0}
 </style>
 </head>
 <body>
@@ -170,7 +171,7 @@ const MAGNETS=[
 const STEEL={name:'쇠구슬',c:'기본',d:'반짝반짝 쇠구슬이에요. 눈이 자석 쪽을 쳐다봐요. 판을 깨면 세계 여러 나라 마그넷으로 바꿀 수 있어요.'};
 
 /* ---------- 나만의 판: 판을 5개 깰 때마다 쓸 수 있는 자석이 늘어나요 ---------- */
-const TIERS=[{need:0,what:'세모·네모 자석'},{need:5,what:'오각·육각 자석'},{need:10,what:'빙글 도는 회전 자석'},{need:15,what:'자석 크기 바꾸기'},{need:20,what:'보라색 팔각 자석'}];
+const TIERS=[{need:0,what:'세모·네모 자석'},{need:5,what:'오각·육각 자석'},{need:10,what:'빙글 도는 회전 자석'},{need:15,what:'자석 크기 바꾸기'},{need:20,what:'보라색 팔각 자석'},{need:25,what:'스스로 도는 자석'},{need:30,what:'경사'},{need:35,what:'구멍'},{need:40,what:'쪽문'}];
 
 /* ---------- 판 만들기 도우미 ----------
    P = 고정 도형, R = 회전 도형, wall = 벽에서 벽까지 고정 도형을 채우고 [틈x, 틈폭] 자리마다 틈을 남김 */
@@ -680,7 +681,7 @@ function board(){
   g.fillStyle=`rgba(255,90,60,${k*.35})`;g.beginPath();g.arc(m[0],m[1],6+k*12,0,TAU);g.fill()}}
  for(const s of vis)shape(s);
  if(edit){S.shapes.forEach((s,i)=>{if(S.bad?.has(i)){g.strokeStyle='#e0302a';g.lineWidth=3;g.setLineDash([6,4]);g.beginPath();g.arc(s.x,s.y,s.r+8,0,TAU);g.stroke();g.setLineDash([])}});
-  const p=sel&&itemPos(sel);if(p){const r=sel.kind==='shape'?E.shapes[sel.i].r+12:22;g.strokeStyle='#ff7a3d';g.lineWidth=3;g.setLineDash([5,5]);g.beginPath();g.arc(p[0],p[1],r,0,TAU);g.stroke();g.setLineDash([])}}
+  const p=sel&&itemPos(sel);if(p&&sel.kind==='slope'){const o=E.slopes[sel.i];g.strokeStyle='#ff7a3d';g.lineWidth=3;g.setLineDash([5,5]);g.strokeRect(o.x+3,o.y,o.w-6,o.h);g.setLineDash([])}else if(p){const r=sel.kind==='shape'?E.shapes[sel.i].r+12:sel.kind==='hole'?E.holes[sel.i].r+12:22;g.strokeStyle='#ff7a3d';g.lineWidth=3;g.setLineDash([5,5]);g.beginPath();g.arc(p[0],p[1],r,0,TAU);g.stroke();g.setLineDash([])}}
  if(!edit&&S.strong&&!S.caught){g.strokeStyle='rgba(230,70,50,.7)';g.lineWidth=2;g.setLineDash([3,4]);g.beginPath();g.moveTo(S.p.x,S.p.y);g.lineTo(S.strong[0],S.strong[1]);g.stroke();g.setLineDash([])}
  ball();
  g.restore();
@@ -761,12 +762,9 @@ const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
 function starsOf(c){return c===0?3:c<=2?2:1}
 function starHtml(n){return [0,1,2].map(i=>i<n?'★':'<span class="off">★</span>').join('')}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// 임시 진단(12/14): 아이폰 화면 크기 숫자. 확인이 끝나면 이 함수와 규칙 카드의 진단 줄을 지워요
-function diagTxt(){try{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:1px;height:100dvh;box-sizing:content-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(d);
- const c=getComputedStyle(d),r=cv.getBoundingClientRect(),t=`진단: 화면 ${screen.width}×${screen.height} · 창 ${innerWidth}×${innerHeight} · vv ${window.visualViewport?Math.round(visualViewport.height):'-'} · dvh ${Math.round(parseFloat(c.height))} · 안전 ${parseFloat(c.paddingTop)}/${parseFloat(c.paddingBottom)} · 캔버스 ${Math.round(r.top)}+${Math.round(r.height)} · 그림 ${Math.round(cv.height/dpr)} · 앱 ${STANDALONE?1:0}`;d.remove();return t}catch(e){return'진단: 오류'}}
 function intro(){show(`<h1>자석 미로 탈출</h1><p>현관문 자석판 위의 도형들이 쇠구슬을 끌어당겨요. 붙지 않게 피해서 맨 위 출구로 나가요!</p>
  <div class="how"><b>움직이기</b><span>화면 아무 데나 누르고 끌면 조이스틱이 생겨요. 끄는 쪽으로 계속 굴러가요.</span><b>자석</b><span>도형 가장자리의 점이 자석이에요. 가까울수록 세게 당겨요.</span><b>회전</b><span>가운데 흰 점 도형은 끌어당기는 힘에 빙글 돌아요. 길을 바꿀 수 있어요.</span><b>철컥</b><span>붙어도 괜찮아요. 시작점이나 깃발에서 다시 해요.</span><b>마그넷</b><span>판을 깰 때마다 세계 여러 나라 기념품 마그넷을 얻어요. 쇠구슬 대신 굴릴 수 있어요.</span><b>나만의 판</b><span>내가 직접 판을 만들어요. 판을 5개 깰 때마다 쓸 수 있는 자석이 늘어나요.</span></div>
- ${progBtn()}<button id="go">시작하기</button><br>${fsBtns()}<p class="note">PC에서는 방향키나 WASD로도 움직여요.</p><p class="note" style="font-size:11px;opacity:.6">${diagTxt()}</p>`);
+ ${progBtn()}<button id="go">시작하기</button><br>${fsBtns()}<p class="note">PC에서는 방향키나 WASD로도 움직여요.</p>`);
  on('go',()=>{initAudio();menu()});on('resume',()=>{initAudio();resumeLevel()});fsWire(intro)}
 // 판 고르기 쪽: 0 = 월드 1~6, 1 = 월드 7~12. 6-5를 깨면 '이전'·'다음' 버튼으로 오가요. 판을 시작하면 그 판이 있는 쪽을 기억해요
 let mpage=0;
@@ -839,6 +837,8 @@ function magDetail(i){const m=i<0?STEEL:MAGNETS[i],got=i<0||hasMag(i);
 const canN=n=>{const c=clears();return n<=4||(n<=6&&c>=5)||(n===8&&c>=20)};
 const canSpin=()=>clears()>=10,canSize=()=>clears()>=15;
 const needOf=n=>n<=4?0:n<=6?5:20;
+// 새 장치 잠금(12/18): 판을 깬 수가 이만큼이면 편집기에서 쓸 수 있어요
+const NEED={spin:25,slope:30,hole:35,door:40},canT=k=>clears()>=NEED[k];
 function saveCustoms(){store.set('mm_custom',customs)}
 function myBoards(){const c=clears();
  show(`<h1>나만의 판</h1><p class="note">지금까지 판 ${c}개를 깼어요.</p>
@@ -858,7 +858,7 @@ function myBoards(){const c=clears();
 let E=null,sel=null,tool=4,ed=null;
 const edTop=$('edTop'),edBot=$('edBot');
 function edUI(v){edTop.classList.toggle('hide',!v);edBot.classList.toggle('hide',!v)}
-function edit(b){resumable=false;E=b;mode='edit';sel=null;if(typeof tool==='number'&&!canN(tool))tool=4;ov.classList.add('hide');paused=true;edUI(true);
+function edit(b){resumable=false;E=b;mode='edit';sel=null;if(typeof tool==='number'&&!canN(tool)||NEED[tool]&&!canT(tool))tool=4;ov.classList.add('hide');paused=true;edUI(true);
  edRebuild();camY=edCam(E.h);edRender()}
 const edMaxCam=()=>E.h-VH+(edBot.offsetHeight||140)/scale+10;
 const edMinCam=()=>-((edTop.offsetHeight||60)/scale)-50;
@@ -867,15 +867,17 @@ function edRebuild(){const keep=camY;load(E);camY=keep;
  // 겹친 도형, 자석에 너무 붙은 출발점·깃발은 빨갛게
  S.bad=new Set();S.badPts=new Set();
  for(let a=0;a<S.shapes.length;a++)for(let b=a+1;b<S.shapes.length;b++)if(overlap(S.shapes[a],S.shapes[b])){S.bad.add(a);S.bad.add(b)}
- const near=(x,y)=>S.shapes.some(s=>nearest(x,y,s)[0]<PR+14);
+ const near=(x,y)=>S.shapes.some(s=>nearest(x,y,s)[0]<PR+14)||S.holes.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+PR+6);
  if(near(...E.start))S.badPts.add('start');E.flags.forEach((f,i)=>{if(near(...f))S.badPts.add('f'+i)})}
 function edChanged(){saveCustoms();edRebuild();edRender()}
-function itemPos(h){return h.kind==='shape'?[E.shapes[h.i].x,E.shapes[h.i].y]:h.kind==='flag'?E.flags[h.i]:E.start}
+function itemPos(h){if(h.kind==='hole')return[E.holes[h.i].x,E.holes[h.i].y];if(h.kind==='slope'){const o=E.slopes[h.i];return[W/2,o.y+o.h/2]}return h.kind==='shape'?[E.shapes[h.i].x,E.shapes[h.i].y]:h.kind==='flag'?E.flags[h.i]:E.start}
 function setPos(h,x,y){x=Math.max(10,Math.min(W-10,x));y=Math.max(30,Math.min(E.h-20,y));
- if(h.kind==='shape'){E.shapes[h.i].x=Math.round(x);E.shapes[h.i].y=Math.round(y)}else if(h.kind==='flag')E.flags[h.i]=[Math.round(x),Math.round(y)];else E.start=[Math.round(x),Math.round(y)]}
+ if(h.kind==='hole'){E.holes[h.i].x=Math.round(x);E.holes[h.i].y=Math.round(y)}else if(h.kind==='slope'){const o=E.slopes[h.i];o.y=Math.round(Math.max(0,Math.min(E.h-o.h,y-o.h/2)))}else if(h.kind==='shape'){E.shapes[h.i].x=Math.round(x);E.shapes[h.i].y=Math.round(y)}else if(h.kind==='flag')E.flags[h.i]=[Math.round(x),Math.round(y)];else E.start=[Math.round(x),Math.round(y)]}
 function edHit(x,y){if(Math.hypot(x-E.start[0],y-E.start[1])<22)return{kind:'start'};
  for(let i=E.flags.length-1;i>=0;i--)if(Math.hypot(x-E.flags[i][0],y-E.flags[i][1]+4)<22)return{kind:'flag',i};
  for(let i=S.shapes.length-1;i>=0;i--){const s=S.shapes[i];if(inside(x,y,verts(s))||Math.hypot(x-s.x,y-s.y)<18)return{kind:'shape',i}}
+ for(let i=(E.holes||[]).length-1;i>=0;i--)if(Math.hypot(x-E.holes[i].x,y-E.holes[i].y)<E.holes[i].r+8)return{kind:'hole',i};
+ if(tool==='slope')for(let i=(E.slopes||[]).length-1;i>=0;i--){const o=E.slopes[i];if(y>=o.y&&y<o.y+o.h)return{kind:'slope',i}}   // 경사는 판 폭 전체라 경사 도구일 때만 골라요
  return null}
 function edDown(e,x,y){if(ed)return;const wx=x,wy=y+camY,h=edHit(wx,wy);
  ed={id:e.pointerId,sx:x,sy:y,cam:camY,hit:h,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}
@@ -891,35 +893,49 @@ function edUp(e,x,y){if(!ed||e.pointerId!==ed.id)return;const d=ed;ed=null;
  const wx=Math.round(x),wy=Math.round(y+camY);if(wy<20||wy>E.h-10||wx<0||wx>W){sel=null;edRender();return}
  if(tool==='start'){E.start=[wx,wy];sel={kind:'start'}}
  else if(tool==='flag'){E.flags.push([wx,wy]);sel={kind:'flag',i:E.flags.length-1}}
+ else if(tool==='hole'){(E.holes=E.holes||[]).push({x:wx,y:wy,r:26});sel={kind:'hole',i:E.holes.length-1};sfx.place()}
+ else if(tool==='slope'){(E.slopes=E.slopes||[]).push({x:0,y:Math.max(0,Math.min(E.h-120,wy-60)),w:W,h:120,dir:'left'});sel={kind:'slope',i:E.slopes.length-1};sfx.place()}
+ else if(tool==='door'){E.shapes.push(HINGE(wx,wy,60,24,1));sel={kind:'shape',i:E.shapes.length-1};sfx.place()}
  else if(typeof tool==='number'){E.shapes.push({n:tool,x:wx,y:wy,r:38,a:DEFA[tool],lock:1});sel={kind:'shape',i:E.shapes.length-1};sfx.place()}
  else{sel=null;edRender();return}
  edChanged()}
 function polySvg(n){const c=COL[n],a0=DEFA[n]*PI/180,pts=[...Array(n)].map((_,i)=>{const a=a0+i*TAU/n;return`${(13+10*Math.cos(a)).toFixed(1)},${(13+10*Math.sin(a)).toFixed(1)}`}).join(' ');
  return`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><polygon points="${pts}" fill="${c}55" stroke="${c}" stroke-width="3" stroke-linejoin="round"/></svg>`}
+// 새 장치 도구 버튼 (잠겨 있으면 필요한 판 수)
+const edT=(t,ic,lb)=>canT(t)?`<button data-t="${t}" class="${tool===t?'on':''}">${ic}<small>${lb}</small></button>`:`<button disabled aria-label="${lb} 잠김">${ic}<small>🔒${NEED[t]}</small></button>`;
 function edRender(){
  $('edName').textContent=E.name+' ✎';
  $('pal').innerHTML=[3,4,5,6,8].map(n=>canN(n)?`<button data-t="${n}" class="${tool===n?'on':''}" aria-label="${SNAME[n]} 놓기">${polySvg(n)}</button>`
    :`<button disabled aria-label="${SNAME[n]} 잠김">${polySvg(n)}<small>🔒${needOf(n)}</small></button>`).join('')
-  +`<button data-t="flag" class="${tool==='flag'?'on':''}">🚩<small>깃발</small></button><button data-t="start" class="${tool==='start'?'on':''}">●<small>출발</small></button>`;
+  +edT('door','🚪','쪽문')+'<i class="br"></i>'+`<button data-t="flag" class="${tool==='flag'?'on':''}">🚩<small>깃발</small></button><button data-t="start" class="${tool==='start'?'on':''}">●<small>출발</small></button>`+edT('hole','🕳','구멍')+edT('slope','〰','경사');
  let t='';
- if(sel&&sel.kind==='shape'){const s=E.shapes[sel.i];
+ if(sel&&sel.kind==='shape'&&E.shapes[sel.i].pts)t=`<span class="tip">쪽문: 끌어서 옮겨요</span><button id="tSide">⇄ 방향</button><button id="tDel">🗑 빼기</button>`;
+ else if(sel&&sel.kind==='hole')t=`<span class="tip">구멍</span><button id="tHr">크기 ${E.holes[sel.i].r<24?'작게':E.holes[sel.i].r>30?'크게':'보통'}</button><button id="tDel">🗑 빼기</button>`;
+ else if(sel&&sel.kind==='slope'){const o=E.slopes[sel.i];t=`<button id="tDir">미는 쪽 ${{left:'←',right:'→',up:'↑',down:'↓'}[o.dir]}</button><button id="tSh">두께 ${o.h<100?'얇게':o.h>150?'두껍게':'보통'}</button><button id="tDel">🗑 빼기</button>`}
+ else if(sel&&sel.kind==='shape'){const s=E.shapes[sel.i];
   t=`<button id="tRot">↻ 돌리기</button>`+
    (canSpin()?`<button id="tLock">${s.lock?'✕ 고정':'◌ 회전'}</button>`:`<button disabled>🔒회전 <small>10</small></button>`)+
+   (!s.lock&&canT('spin')?`<button id="tSpin">🌀 ${!s.sp?'스스로 끔':s.sp>0?'스스로 ↻':'스스로 ↺'}</button>`:'')+
    (canSize()?`<button id="tSize">크기 ${s.r<34?'작게':s.r>42?'크게':'보통'}</button>`:`<button disabled>🔒크기 <small>15</small></button>`)+
    `<button id="tDel">🗑 빼기</button>`}
  else if(sel&&sel.kind==='flag')t=`<span class="tip">깃발: 끌어서 옮겨요</span><button id="tDel">🗑 빼기</button>`;
  else if(sel&&sel.kind==='start')t=`<span class="tip">출발점: 끌어서 옮겨요</span>`;
- else t=`<span class="tip">위에서 고르고 판을 눌러 놓아요</span><button id="tLen">판 길이 ${{1000:'짧게',1600:'보통',2200:'길게',2800:'아주 길게'}[E.h]||E.h}</button>`;
+ else t=`<span class="tip">${tool==='slope'?'경사를 누르면 골라요':'위에서 고르고 판을 눌러 놓아요'}</span><button id="tLen">판 길이 ${{1000:'짧게',1600:'보통',2200:'길게',2800:'아주 길게'}[E.h]||E.h}</button>`;
  $('tools').innerHTML=t;
  $('pal').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const v=b.dataset.t;tool=isNaN(+v)?v:+v;sel=null;edRender()});
  const S_=()=>E.shapes[sel.i];
  on('tRot',()=>{S_().a=(S_().a+15)%360;edChanged()});
- on('tLock',()=>{S_().lock=S_().lock?0:1;edChanged()});
+ on('tLock',()=>{S_().lock=S_().lock?0:1;if(S_().lock)delete S_().sp;edChanged()});
+ on('tSpin',()=>{const v=S_().sp||0;S_().sp=v===0?40:v>0?-40:0;if(!S_().sp)delete S_().sp;edChanged()});
+ on('tSide',()=>{const o=S_(),sd=o.pts[1][0]>0?-1:1;E.shapes[sel.i]=HINGE(o.x,o.y,60,24,sd);edChanged()});
+ on('tHr',()=>{const o=E.holes[sel.i];o.r=o.r<24?26:o.r>30?20:34;edChanged()});
+ on('tDir',()=>{const o=E.slopes[sel.i],D=['left','right','up','down'];o.dir=D[(D.indexOf(o.dir)+1)%4];edChanged()});
+ on('tSh',()=>{const o=E.slopes[sel.i];o.h=o.h<100?120:o.h>150?80:180;o.y=Math.min(o.y,E.h-o.h);edChanged()});
  on('tSize',()=>{const r=S_().r;S_().r=r<34?38:r>42?28:48;edChanged()});
- on('tDel',()=>{sfx.remove();if(sel.kind==='shape')E.shapes.splice(sel.i,1);else E.flags.splice(sel.i,1);sel=null;edChanged()});
+ on('tDel',()=>{sfx.remove();if(sel.kind==='shape')E.shapes.splice(sel.i,1);else if(sel.kind==='hole')E.holes.splice(sel.i,1);else if(sel.kind==='slope')E.slopes.splice(sel.i,1);else E.flags.splice(sel.i,1);sel=null;edChanged()});
  on('tLen',()=>{const L=[1000,1600,2200,2800],nh=L[(L.indexOf(E.h)+1)%L.length],d=nh-E.h;E.h=nh;
   // 아래(출발 쪽)를 기준으로 늘이거나 줄여요
-  const mv=p=>[p[0],Math.max(40,p[1]+d)];E.start=mv(E.start);E.flags=E.flags.map(mv);E.shapes.forEach(s=>{s.y=Math.max(40,s.y+d)});
+  const mv=p=>[p[0],Math.max(40,p[1]+d)];E.start=mv(E.start);E.flags=E.flags.map(mv);E.shapes.forEach(s=>{s.y=Math.max(40,s.y+d)});(E.holes||[]).forEach(o=>{o.y=Math.max(40,o.y+d)});(E.slopes||[]).forEach(o=>{o.y=Math.max(0,o.y+d)});
   camY=edCam(camY+d);edChanged()})}
 on('edExit',()=>{saveCustoms();myBoards()});
 on('edName',()=>{const n=prompt('판 이름',E.name);if(n&&n.trim()){E.name=n.trim().slice(0,16);edChanged()}});
