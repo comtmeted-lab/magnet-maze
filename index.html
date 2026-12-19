@@ -67,8 +67,10 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .endm{opacity:0;transition:opacity 1.2s}
 .tiers{text-align:left;font-size:14px;line-height:1.7;margin:6px 0}
 .tiers .no{color:#a39a87}
-.my{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;text-align:left;margin:4px 0}
+.my{display:grid;grid-template-columns:1fr auto auto auto auto;gap:6px;align-items:center;text-align:left;margin:4px 0}
 .my button{margin:0;padding:6px 10px;font-size:15px;min-height:44px}
+/* 판 공유: 링크·코드 칸 */
+.card textarea.code{width:100%;box-sizing:border-box;height:76px;margin:8px 0 0;padding:6px 8px;border:2px solid #c8b391;border-radius:10px;font:12px/1.35 monospace;word-break:break-all;resize:none;background:#fff;color:#26243a}
 .note{font-size:13px;color:#8a8170}
 /* 편집기 도구 막대 */
 .ed{position:absolute;left:0;right:0;display:flex;gap:6px;background:rgba(27,33,64,.95);padding:8px;z-index:2;justify-content:center}
@@ -773,8 +775,8 @@ function startLevel(i){mode='play';edUI(false);load(i);if(typeof i==='number')mp
 function win(){S.won=true;resumable=false;const st=starsOf(S.count);
  sfx.win();
  if(lvl<0){show(`<h1>내 판 탈출!</h1><div class="stars">${starHtml(st)}</div><p>철컥 ${S.count}번 · ${Math.round(S.time)}초</p>
-  <button class="sec" id="re">다시</button><button id="ed">고치기</button><button class="sec" id="mn">판 고르기</button>`);
-  on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('mn',menu);return}
+  <button class="sec" id="re">다시</button>${customs.includes(cur)?'<button id="ed">고치기</button>':'<button class="ok" id="sv">💾 저장</button>'}<button class="sec" id="mn">판 고르기</button>`);
+  on('re',()=>startLevel(cur));on('ed',()=>edit(cur));on('sv',()=>{saveGot(cur);myBoards()});on('mn',menu);return}
  let recOk=false;if(DEV&&rec){const r=store.get('mm_rec',{});r[NUM(lvl)]={sig:recSig(lvl),f:rec};store.set('mm_rec',r);recOk=!!store.get('mm_rec',{})[NUM(lvl)];rec=null}
  const first=!(best[lvl]>0),before=clears(),b30=clears30();best[lvl]=Math.max(best[lvl]||0,st);store.set('mm_best3',best);
  const tm=Math.floor(S.time*10)/10,oldT=bestT[lvl],newRec=!(oldT>0)||tm<oldT;if(newRec){bestT[lvl]=tm;store.set('mm_time',bestT)}   // 최고 기록 시간
@@ -843,9 +845,10 @@ function saveCustoms(){store.set('mm_custom',customs)}
 function myBoards(){const c=clears();
  show(`<h1>나만의 판</h1><p class="note">지금까지 판 ${c}개를 깼어요.</p>
  <div class="tiers">${TIERS.map(t=>c>=t.need?`✓ ${t.what}`:`<span class="no">🔒 ${t.what} · 판 ${t.need}개 깨면</span>`).join('<br>')}</div>
- ${customs.length?customs.map((b,i)=>`<div class="my"><span>${esc(b.name)}</span><button class="ok" data-p="${i}" aria-label="${esc(b.name)} 해보기">▶</button><button data-e="${i}">고치기</button><button class="del" data-d="${i}" aria-label="${esc(b.name)} 지우기">🗑</button></div>`).join(''):'<p>아직 만든 판이 없어요.</p>'}
- <button id="new">＋ 새 판 만들기</button><button class="sec" id="mn">판 고르기</button>`);
+ ${customs.length?customs.map((b,i)=>`<div class="my"><span>${esc(b.name)}</span><button class="ok" data-p="${i}" aria-label="${esc(b.name)} 해보기">▶</button><button data-e="${i}">고치기</button><button class="sec" data-s="${i}" aria-label="${esc(b.name)} 공유">📤</button><button class="del" data-d="${i}" aria-label="${esc(b.name)} 지우기">🗑</button></div>`).join(''):'<p>아직 만든 판이 없어요.</p>'}
+ <button id="new">＋ 새 판 만들기</button><button class="ok" id="paste">📥 코드 붙여넣기</button><button class="sec" id="mn">판 고르기</button>`);
  card.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>startLevel(customs[+b.dataset.p]));
+ card.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>shareBoard(customs[+b.dataset.s]));on('paste',pasteBoard);
  card.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(customs[+b.dataset.e]));
  card.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;
   show(`<h1>지울까요?</h1><p>"${esc(customs[i].name)}" 판을 지우면 되돌릴 수 없어요.</p><button class="sec" id="no">아니요</button><button id="yes">지우기</button>`);
@@ -853,6 +856,51 @@ function myBoards(){const c=clears();
  on('new',()=>{let k=customs.length+1;while(customs.some(b=>b.name==='내 판 '+k))k++;
   const b={name:'내 판 '+k,h:1600,start:[180,1550],flags:[],shapes:[]};customs.push(b);saveCustoms();edit(b)});
  on('mn',menu)}
+
+/* ---------- 판 공유: 판 자료를 압축한 글자(코드)로 바꿔 링크(#b=코드)나 붙여넣기로 주고받아요. 서버는 쓰지 않아요 ---------- */
+const PUB='https://comtmeted-lab.github.io/magnet-maze/';
+const b64u=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function zipB(u,un){const s=new Blob([u]).stream().pipeThrough(un?new DecompressionStream('deflate'):new CompressionStream('deflate'));return new Uint8Array(await new Response(s).arrayBuffer())}
+// 판 → 코드 (z = 압축, j = 압축 못 하는 브라우저용)
+async function boardCode(b){const u=new TextEncoder().encode(JSON.stringify(cleanBoard(b)));return typeof CompressionStream==='function'?'z'+b64u(await zipB(u)):'j'+b64u(u)}
+// 코드(또는 링크 전체) → 판. 못 읽으면 실패로 끝나요
+async function codeBoard(t){t=String(t||'').replace(/\s+/g,'');const m=/[#&?]b=([\w-]+)/.exec(t);if(m)t=m[1];
+ if(t.length>30000||!/^[zj][\w-]+$/.test(t))throw new Error('code');
+ let u=unb64u(t.slice(1));if(t[0]==='z')u=await zipB(u,1);return cleanBoard(JSON.parse(new TextDecoder().decode(u)))}
+// 받은 판 자료를 검사해서 아는 값만 범위 안의 숫자로 옮겨요 (이상한 코드가 와도 게임이 망가지지 않게)
+function cleanBoard(o){if(!o||typeof o!=='object'||Array.isArray(o)||!Array.isArray(o.shapes))throw new Error('board');
+ const N=(v,lo,hi,d=0)=>{v=+v;return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d},L=(a,n)=>Array.isArray(a)?a.slice(0,n):[],h=N(o.h,600,4000,1600),P=p=>[N(p&&p[0],0,W,W/2),N(p&&p[1],0,h,h/2)];
+ const b={name:String(o.name||'').trim().slice(0,16)||'받은 판',h,start:P(o.start),flags:L(o.flags,30).map(P),
+  shapes:L(o.shapes,200).map(s=>{s=s||{};const r={n:[3,4,5,6,8].includes(+s.n)?+s.n:4,x:N(s.x,-60,W+60,W/2),y:N(s.y,0,h,h/2),r:N(s.r,8,80,38),a:N(s.a,-720,720),lock:s.lock?1:0};
+   if(s.sp)r.sp=N(s.sp,-360,360);if(s.k)r.k=N(s.k,0,5,1);if(s.ph)r.ph=N(s.ph,-360,360);
+   if(Array.isArray(s.pts)){r.pts=L(s.pts,8).map(p=>[N(p&&p[0],-200,200),N(p&&p[1],-200,200)]);r.lo=N(s.lo,-360,360);r.hi=N(s.hi,-360,360)}return r}),
+  holes:L(o.holes,50).map(q=>({x:N(q&&q.x,0,W,W/2),y:N(q&&q.y,0,h,h/2),r:N(q&&q.r,8,60,26)})),
+  slopes:L(o.slopes,30).map(q=>({x:0,y:N(q&&q.y,0,h),w:W,h:N(q&&q.h,40,300,120),dir:['left','right','up','down'].includes(q&&q.dir)?q.dir:'left'}))};
+ if(!b.holes.length)delete b.holes;if(!b.slopes.length)delete b.slopes;return b}
+// 공유 카드: 휴대폰 공유 창(카톡 등)을 띄우거나 링크를 복사해요. 내 PC 파일로 열었으면 공개 주소로 링크를 만들어요
+async function shareBoard(b){let code;try{code=await boardCode(b)}catch(e){show(`<h1>앗</h1><p>공유 링크를 만들지 못했어요.</p><button class="sec" id="bk">돌아가기</button>`);on('bk',myBoards);return}
+ const url=(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin+location.pathname:PUB)+'#b='+code;
+ show(`<h1>판 공유하기</h1><p>"${esc(b.name)}" 판 링크예요. 받은 사람이 누르면 바로 열려요.</p><textarea id="shT" class="code" readonly>${esc(url)}</textarea>
+ ${navigator.share?'<button class="ok" id="shGo">📤 공유하기</button>':''}<button id="shCp">📋 링크 복사</button><br><button class="sec" id="bk">돌아가기</button>`);
+ on('shGo',()=>navigator.share({title:'자석 미로 탈출',text:`내가 만든 "${b.name}" 판에 도전해 보세요!`,url}).catch(()=>{}));
+ on('shCp',()=>{const ta=$('shT'),ok=()=>{$('shCp').textContent='✓ 복사했어요'},old=()=>{ta.select();try{if(document.execCommand('copy'))ok()}catch(e){}};
+  navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(ta.value).then(ok,old):old()});on('bk',myBoards)}
+// 붙여넣기 카드: 받은 링크나 코드를 넣어 불러와요
+function pasteBoard(){show(`<h1>판 코드 붙여넣기</h1><p>받은 링크나 코드를 붙여넣어요.</p><textarea id="pT" class="code" placeholder="https://… 또는 z…"></textarea><p class="note" id="pM"></p>
+ <button class="sec" id="bk">돌아가기</button><button class="ok" id="pGo">불러오기</button>`);
+ on('bk',myBoards);on('pGo',()=>codeBoard($('pT').value).then(b=>gotBoard(b,myBoards),()=>{$('pM').textContent='코드를 읽지 못했어요. 링크나 코드 전체를 다시 복사해 보세요.'}))}
+// 받은 판 저장: 같은 이름이 있으면 뒤에 번호를 붙여요
+function saveGot(b){let n=b.name,k=2;while(customs.some(c=>c.name===n))n=b.name.slice(0,13)+' '+k++;b.name=n;if(!customs.includes(b))customs.push(b);saveCustoms()}
+// 받은 판 카드: 해보기 / 내 판에 저장
+function gotBoard(b,back){mode='play';edUI(false);show(`<h1>판을 받았어요</h1><p><b>${esc(b.name)}</b></p><p class="note">카톡 안에서 열었다면 크롬·사파리로 열어야 판이 계속 보관돼요.</p>
+ <button class="ok" id="gPlay">▶ 해보기</button><button id="gSave">💾 내 판에 저장</button><br><button class="sec" id="bk">닫기</button>`);
+ on('gPlay',()=>{initAudio();startLevel(b)});on('gSave',()=>{saveGot(b);myBoards()});on('bk',back)}
+// 공유 링크(#b=코드)로 열었으면 받은 판 카드를 띄우고, 주소의 코드는 지워요 (새로고침해도 다시 안 뜨게)
+function openShared(){if(typeof location==='undefined')return;const m=/^#b=([\w-]+)/.exec(location.hash||'');if(!m)return;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ codeBoard(m[1]).then(b=>gotBoard(b,intro),()=>{show(`<h1>앗</h1><p>받은 판 링크를 읽지 못했어요. 링크가 잘리지 않았는지 확인해 보세요.</p><button class="sec" id="bk">처음 화면</button>`);on('bk',intro)})}
+if(typeof location!=='undefined')window.addEventListener('hashchange',openShared);
 
 /* 편집기: 도형을 고르고 판을 누르면 놓여요. 놓인 걸 끌면 옮겨지고, 빈 곳을 끌면 판이 위아래로 움직여요. */
 let E=null,sel=null,tool=4,ed=null;
@@ -993,7 +1041,7 @@ function resumeLevel(){const p=progGet();if(!p||!isOpen(p.lv)){menu();return}sta
 let last=performance.now();
 function loop(now){const dt=Math.min(1/30,(now-last)/1000);last=now;if(mode==='play'&&!paused){resumable=true;update(dt)}draw();progSave();
  musicTick();setHum(mode==='play'&&!paused&&S&&!S.caught&&!S.won&&S.inv<=0?Math.hypot(...S.pull)/MAXF:0);requestAnimationFrame(loop)}
-load(0);intro();requestAnimationFrame(loop);
+load(0);intro();openShared();requestAnimationFrame(loop);
 window.__game={get S(){return S},LEVELS,MAGNETS,load,update,joy,hide,nearest,overlap,pullAt,floorAt,verts,touch,segPt,PR,JOY,DOOR,W};
 }
 </script>
