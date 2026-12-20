@@ -607,9 +607,13 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 
 /* ---------- 업데이트 ---------- */
 function catchBy(s,q){S.caught={t:.9,x:q[0],y:q[1],s};S.count++;S.p.x=q[0];S.p.y=q[1];sfx.clank();try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}}
-function checkCatch(){if(S.inv>0)return false;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const h=touch(S.p.x,S.p.y,s);
+function checkCatch(){if(S.inv>0)return false;let hits=0;for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;const h=touch(S.p.x,S.p.y,s);
  if(h.mag&&h.d<PR+3.5){catchBy(s,h.q);return true}                            // 변 가운데(자석)에 닿으면 철컥
- if(h.ins||h.d<PR){S.p.x=h.q[0]+h.nx*PR;S.p.y=h.q[1]+h.ny*PR}}return false}   // 모서리 쪽은 자석이 없어서 밀려나며 미끄러져요
+ if(h.d<PR+1.5)hits++;
+ if(h.ins||h.d<PR){S.p.x=h.q[0]+h.nx*PR;S.p.y=h.q[1]+h.ny*PR}}   // 모서리 쪽은 자석이 없어서 밀려나며 미끄러져요
+ // 두 도형 이음매(구슬보다 좁은 틈)에 끼면 틈 안의 자석에 철컥: 밀어내기와 당김이 맞서서 붙지도 못하고 멈춰 버리지 않게 (12/20)
+ if(hits>=2)for(const s of S.shapes){if(Math.abs(s.y-S.p.y)>s.r+PR+4)continue;for(const m of mags(s))if(Math.hypot(m[0]-S.p.x,m[1]-S.p.y)<PR+12){catchBy(s,m);return true}}
+ return false}
 // 바닥이 쇠구슬을 미는 힘: 경사 구역(겹치면 더해짐) + 구멍 가장자리 빨려 듦(edge). 경사·구멍 없는 판은 항상 0 (자동 테스트도 씀)
 function floorAt(x,y,edge=true){let fx=0,fy=0;
  for(const o of S.slopes)if(x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h){const d=SDIR[o.dir]||[0,0];fx+=d[0]*SLOPE;fy+=d[1]*SLOPE}
